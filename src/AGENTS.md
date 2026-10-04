@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-10-02 17:19
+last_modified: 2026-10-02 20:52
 status: current
 ---
 
@@ -30,6 +30,7 @@ The templates generate an annual calendar followed by chronological blocks of da
 - Daily headers default to `YYYY Mon DD Weekday Notes Standup`, with a bold date and short weekdays. Order, labels, date-component order and separator, month/weekday abbreviation, day padding, spacing, and inactive Standup visibility are configurable. Omit tokens from `navigation_order` to hide them.
 - Within the date, only `YYYY` may link to the annual calendar; `year_link` controls that link. Keep month/day text plain and the year link's hitbox clear of it.
 - Special-date labels sit beneath the weekday to leave room for navigation.
+- Special-date CSV presets support 2026 and 2027 for USA and Canada Ontario. Keep actual and observed dates distinct; verify new dates against authoritative calendars. `tests/holidays.typ` checks locale lookup, observed dates, disabled locales, and unsupported years.
 - Active tabs default to a black box with 4pt padding and white text; colors, padding, and box/underline/none styles are configurable. Size boxed text's bottom edge to its glyph bounds so descenders remain inside the padded box.
 - Keep the touch areas of upcoming-date links separate from the main header links.
 - Keep navigation components in `lib/navigation.typ`, date picker logic in `lib/date-navigator.typ`, and shared page geometry in `lib/layout.typ`. Components accept settings dictionaries with defaults from `config.typ`; views must pass the same header settings to content and geometry.

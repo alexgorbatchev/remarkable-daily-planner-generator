@@ -46,7 +46,7 @@
 
   // For now, only known combo(s) are loaded to avoid failing builds
   // when a file isn't present yet.
-  if (year == 2026) and ((country == "usa") or (country == "ca-on")) {
+  if (year == 2026 or year == 2027) and ((country == "usa") or (country == "ca-on")) {
     return load-special-dates-file(year, country)
   }
 

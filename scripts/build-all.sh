@@ -134,22 +134,28 @@ update_readme() {
     }
     $0 ~ /<!--[[:space:]]*generated[[:space:]]*-->/ {
       print $0
-      while ((getline line < block_file) > 0) {
-        print line
-      }
-      close(block_file)
-      print "<!-- /generated -->"
       in_block = 1
       replaced = 1
       next
     }
     $0 ~ /<!--[[:space:]]*\/generated[[:space:]]*-->/ {
       if (in_block == 1) {
+        while ((getline line < block_file) > 0) {
+          print line
+        }
+        close(block_file)
+        print $0
         in_block = 0
         next
       }
     }
-    in_block == 1 { next }
+    in_block == 1 {
+      # Keep other years; replace this year rather than duplicating its links.
+      if (index($0, "- **[" year ",") != 1) {
+        print
+      }
+      next
+    }
     { print }
     END {
       if (replaced != 1) {

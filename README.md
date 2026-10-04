@@ -50,7 +50,9 @@ Customize grid size, writing pattern, style, and color through `STANDUP` in `src
 
 ## Download
 
-Pre-built PDF planners are available for direct download:
+Pre-built 2026 and 2027 PDF planners are available for direct download, with USA, Canada Ontario, and no-locale variants. Each year offers versions with or without weekends. Distribution PDFs use the default Day and Notes pages; Standup is optional when building.
+
+The 2027 PDFs use the 5mm objective grids shown in the previews. The 2026 distribution PDFs use an earlier layout.
 
 <!-- generated -->
 - **[2026, No locale, No weekends](build/planner-no-weekends-no-locale-2026.pdf)**
@@ -59,6 +61,12 @@ Pre-built PDF planners are available for direct download:
 - **[2026, USA, Weekends](build/planner-weekends-usa-2026.pdf)**
 - **[2026, Canada Ontario, No weekends](build/planner-no-weekends-canada-ontario-2026.pdf)**
 - **[2026, Canada Ontario, Weekends](build/planner-weekends-canada-ontario-2026.pdf)**
+- **[2027, No locale, No weekends](build/planner-no-weekends-no-locale-2027.pdf)**
+- **[2027, No locale, Weekends](build/planner-weekends-no-locale-2027.pdf)**
+- **[2027, USA, No weekends](build/planner-no-weekends-usa-2027.pdf)**
+- **[2027, USA, Weekends](build/planner-weekends-usa-2027.pdf)**
+- **[2027, Canada Ontario, No weekends](build/planner-no-weekends-canada-ontario-2027.pdf)**
+- **[2027, Canada Ontario, Weekends](build/planner-weekends-canada-ontario-2027.pdf)**
 <!-- /generated -->
 
 ## Preview
@@ -269,6 +277,9 @@ just build 2026 --standup=false
 # Include standups in all country/weekend variants.
 just build-all 2026 --standup
 
+# Generate all 2027 distribution variants with the default Day and Notes pages.
+just build-all 2027
+
 # Include weekends.
 just build 2026 --weekends=true
 
@@ -300,7 +311,9 @@ typst compile --root . --input year=2026 --input weekends=true src/index.typ bui
 typst compile --root . --input year=2026 --input country=usa src/index.typ build/planner-2026.pdf
 ```
 
-Single builds write `build/planner-YEAR.pdf`. `--open` opens the PDF in the default macOS app. Batch builds write six country/weekend variants and update the download links above; they require [ripgrep](https://github.com/BurntSushi/ripgrep).
+Single builds write `build/planner-YEAR.pdf`. `--open` opens the PDF in the default macOS app. Batch builds write six country/weekend variants and update that year's download links above, preserving links for other years; they require [ripgrep](https://github.com/BurntSushi/ripgrep).
+
+Special-date presets are included for USA and Canada Ontario in 2026 and 2027. The 2027 files use [OPM's federal holiday dates](https://piv.opm.gov/policy-data-oversight/pay-leave/federal-holidays/) and [Ontario's calendar](https://www.ontario.ca/page/school-year-calendars), together with the named observances in the CSV files. Weekend holidays may also have an observed weekday entry. These presets are editable planner annotations.
 
 To render images, install [Poppler](https://poppler.freedesktop.org/) (`pdftoppm`) and [ImageMagick](https://imagemagick.org/) (`magick`, required for the default shadows):
 

@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-10-01 21:05
+last_modified: 2026-10-02 20:52
 status: current
 ---
 
@@ -36,6 +36,7 @@ The Python migration runner prepares replacement backgrounds from native archive
 - Preview paths supplied directly to the script resolve from the caller first, then the repo's `build/` and root. Through just, relative paths start at the repo root.
 - An omitted `--standup` must leave the Typst config in control; pass a Typst input only for an explicit override.
 - Preserve all six country/weekend variant filenames and both README generated-block markers.
+- Batch builds replace only the selected year's download links and preserve other years. `tests/build-all.sh` builds actual 2027 PDFs in a scratch copy and checks both years' six-link groups.
 - `build-all.sh` updates README as well as PDFs; verify it in a scratch copy under `.tmp/`.
 - `preview.sh` defaults to the 2026 USA batch PDFs. For a custom PDF, supply page specs too; otherwise the built-in PAGES list selects the source PDFs.
 - Preview images belong in `preview/`, not beside these scripts. Use `OUT_DIR=.tmp/preview` during verification.
