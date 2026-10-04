@@ -81,12 +81,6 @@ Pre-built PDF planners are available for direct download:
 
 ![Standup view with the same 5mm grid as Notes and no body heading](preview/standup-view.png)
 
-### On device (earlier layout)
-
-![Device Calendar View](preview/photo-1.png)
-![Device Day View](preview/photo-2.png)
-![Device Notes View](preview/photo-3.png)
-
 ## Configuration
 The following settings are available in `src/config.typ`:
 
