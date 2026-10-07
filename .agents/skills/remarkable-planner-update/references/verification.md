@@ -5,6 +5,11 @@ source native-file count, and added pages. Preparation verifies date/type
 inventory, complete annual Day/Notes coverage, selected page dimensions,
 annotated Notes grid geometry, and every rebuilt internal link.
 
+Check that original page order is preserved, all historical backgrounds match the
+run's source, and selected future backgrounds match the newly compiled template.
+Compare against the source snapshot for this run; previews from an earlier run
+may contain older handwriting if the source changed before fresh preparation.
+
 Inspect rendered complete pages before publishing: calendar, historical annotated
 Day and Notes pages, cutoff boundaries, handwritten future pages, first/last new
 Standups, holidays, and year-end navigation. Raw stroke hashes establish byte
@@ -21,7 +26,9 @@ tags, mapped page tags, and all eight documented viewport fields, including thei
 presence or absence. Unrelated content, metadata, and attachments must remain
 unchanged from the initialized destination baseline.
 
-Require exit status zero and `state: verified` from remarkable cloud mutations. Retain
+Require exit status zero and `state: verified` from remarkable cloud mutations,
+or establish their completed result through the fresh readback recovery checks
+in [cloud transfer](cloud.md). An error or `committed` state alone is insufficient. Retain
 stdout, stderr, the mapping, source backups, and downloaded verification files.
 Check destination PDF hash, native page associations, and original preservation.
 The version-2 runner writes `cloud-verification.json` and enters `complete` only

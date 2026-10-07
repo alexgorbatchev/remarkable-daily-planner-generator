@@ -31,6 +31,14 @@ Review `RUN_DIR/background.pdf`, `page-map.json`, and
 the original document. The source is downloaded again and compared to the saved
 snapshot before cloud writes; source edits require a fresh preparation.
 
+When the user requests another template revision after publication, prepare a new
+run in an unused directory with a new unused title. Use the verified document
+containing the original native handwriting as the source; an earlier uploaded
+background awaiting transfer is not a handwriting backup. Retain previous runs
+and documents. Do not edit a published run's PDF, manifest, or destination ID to
+reuse it for a different layout. This new revision differs from timeout recovery,
+which uses the existing run and destination.
+
 ## Publish and initialize
 
 ```bash
@@ -93,14 +101,24 @@ Repeat `publish` for publication recovery or `resume` for transfer recovery usin
 the same saved run. Changed source files, conflicting destination ink, partial
 imports, or unexpected settings changes stop the workflow for inspection.
 
-Cloud mutations require successful exit status and `state: verified`. If a
+Normally, cloud mutations require successful exit status and `state: verified`. If a
 mutation reports `staged`, `commit-unknown`, or `committed` with an error, retain
 all logs and inspect the fresh destination. A later resume accepts an import
 only when every expected native byte and page association matches. It skips an
 already committed settings transfer only when the complete expected result
 verifies. Neither path blindly repeats a write.
 
+A `committed` result followed by a verification timeout can mean the write landed.
+Resume the same saved run: its fresh source and destination checks establish
+whether the expected result already exists before any further mutation. Require
+the recovered run to reach `complete` with fresh preservation evidence; report
+the recovery without treating the original error as proof of a failed write.
+
 `cloud-verification.json` records fresh cloud checks of handwriting, PDF, page
 mapping, tags, viewport, unrelated destination data, and original preservation.
 Follow [verification](verification.md); cloud checks and observed tablet editing
 remain separate evidence.
+
+After transfer reaches `complete`, have the user sync the tablet again to fetch
+the imported handwriting and settings. The earlier sync initialized page IDs;
+it did not download native data imported afterward.

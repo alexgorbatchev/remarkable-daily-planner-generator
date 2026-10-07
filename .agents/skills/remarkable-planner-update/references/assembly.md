@@ -12,12 +12,24 @@ For custom headers, supply `--source-map PAGE_MAP_JSON`. That map must contain
 `day`, `notes`, and `standup`. Earlier runs emit this file as `page-map.json`.
 Never reuse an inventory based only on matching filenames or page counts.
 
-Keep source page order and existing page types. Preserve the calendar and all
-backgrounds before the cutoff. Replace selected future backgrounds and append
+Keep source page order and existing page types. Treat `--from` as the first new
+date, inclusive: retain every dated background before it and preserve the calendar.
+Choose backgrounds by `(kind, date)` across all sections, not by taking a physical
+prefix of the PDF; historical Notes and Standups may follow future Day pages.
+For a planner without weekends, the first included replacement page may fall
+after the requested date. Replace selected future backgrounds and append
 only missing future Standups. `--no-standup` retains existing Standups. It does
 not add new ones; incomplete future Standup link targets stop preparation.
 The source must contain a complete annual Day and Notes calendar; weekend
 inclusion is derived from those verified dates. Country is an explicit option.
+
+## Template revisions
+
+Apply the requested template changes before preparing the replacement run.
+Render affected complete pages and check writing areas, spacing, and page bounds.
+If fitting the request requires changing another section or reducing spacing,
+resolve that tradeoff with the user before publication. Keep row counts and other
+layout choices in the repository template, not as hardcoded migration settings.
 
 The Typst migration template reserves the source Notes grid origin for annotated
 future Notes pages. Validation compares its tile dimensions, spacing, and origin
