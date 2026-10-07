@@ -11,6 +11,7 @@ import pymupdf
 from pypdf import PdfReader
 
 from .native import digest, write_json
+from .annotations import has_annotations
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 DATE_PATTERN = re.compile(r"(?:(\d{4})\s+)?(" + "|".join(MONTHS) + r")\s+(\d{1,2})\b")
@@ -61,7 +62,7 @@ def inventory(document, year, supplied=None):
         if key in seen:
             raise ValueError(f"Duplicate logical page: {key}")
         seen.add(key)
-        result.append({"kind": kind, "date": day, "source_index": index, "output_index": index, "native_id": document.pages[index], "has_strokes": index in document.strokes})
+        result.append({"kind": kind, "date": day, "source_index": index, "output_index": index, "native_id": document.pages[index], "has_annotations": has_annotations(document.strokes[index]) if index in document.strokes else False})
     if sum(p["kind"] == "calendar" for p in result) != 1:
         raise ValueError("Expected one annual calendar")
     days = {p["date"] for p in result if p["kind"] == "day"}
@@ -76,7 +77,7 @@ def plan_pages(pages, cutoff, standup):
     if standup:
         for day in sorted(p["date"] for p in pages if p["kind"] == "day" and p["date"] >= cutoff):
             if ("standup", day) not in existing:
-                result.append({"kind": "standup", "date": day, "source_index": None, "output_index": len(result), "background": "new", "has_strokes": False})
+                result.append({"kind": "standup", "date": day, "source_index": None, "output_index": len(result), "background": "new", "has_annotations": False})
     return result
 
 
@@ -139,7 +140,7 @@ def build_background(root, work, source, pages, plan, year, country):
         raise ValueError("Enable --standup to add missing future navigation destinations")
     overrides = []
     for record in plan:
-        if record["background"] == "new" and record.get("has_strokes") and record["kind"] == "notes":
+        if record["background"] == "new" and record["has_annotations"] and record["kind"] == "notes":
             geometry = grid_geometry(PdfReader(source_path).pages[record["source_index"]])
             overrides.append({"date": record["date"], "origin_y": geometry["/Matrix"][5]})
     settings = {"standups": sorted(available_standups), "grid_overrides": overrides}
@@ -165,7 +166,7 @@ def build_background(root, work, source, pages, plan, year, country):
             old = original.pages[index]
             if page.mediabox != old.mediabox or page.rotation != old.rotation:
                 raise ValueError("Page dimensions or rotation changed")
-            if record.get("has_strokes") and record["background"] == "new":
+            if record["has_annotations"] and record["background"] == "new":
                 if record["kind"] == "notes":
                     before, after = grid_geometry(old), grid_geometry(page)
                     for field in ("/BBox", "/XStep", "/YStep"):

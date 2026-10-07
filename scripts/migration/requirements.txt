@@ -1,3 +1,4 @@
 click==8.5.0
 pypdf==6.19.0
 PyMuPDF==1.28.2
+rmscene==0.8.0
