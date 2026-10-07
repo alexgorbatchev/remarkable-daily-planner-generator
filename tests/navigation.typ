@@ -72,4 +72,5 @@ Navigation assertions passed.
 #include "date-navigator.typ"
 #include "standup.typ"
 #include "writing-pattern.typ"
+#include "grid-defaults.typ"
 #include "holidays.typ"

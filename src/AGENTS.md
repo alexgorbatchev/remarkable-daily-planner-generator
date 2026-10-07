@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-10-02 20:52
+last_modified: 2026-10-07 14:01
 status: current
 ---
 
@@ -23,7 +23,8 @@ The templates generate an annual calendar followed by chronological blocks of da
 - Gray date links preserve the current view by default; `quick_jump_same_view: false` selects Day destinations. `quick_jump_previous` controls the first previous-date link; `quick_jump_count` counts only upcoming dates, so zero permits previous-only navigation. Skip excluded weekends and omit destinations outside the planner year.
 - Standups default off. `STANDUP.enabled` sets the default; explicit `standup` input overrides it. Both generation and links must use `STANDUP_ENABLED`.
 - Standup pages have no separate body heading by default; `STANDUP.title_show` enables the configurable title. The writing area fills the remaining height in either mode.
-- Reuse `lib/writing-pattern.typ` for Notes, Standup, and Day sections; never duplicate grid or horizontal-line rendering in views. All use `writing` settings for pattern, spacing, style, color, and thickness. Day, Notes, and Standup inherit the same 5mm cell spacing from `WRITING`. Standup shares Notes grid defaults. Day defaults to two grids: Primary Objectives (5 rows), then Secondary Objectives (27 rows filling the remaining page), each with one checkbox column. Center grid checkboxes within cells using the shared grid geometry. Keep the section list configurable, and keep checkboxes and section titles in `lib/sections.typ`.
+- Reuse `lib/writing-pattern.typ` for Notes, Standup, and Day sections; never duplicate grid or horizontal-line rendering in views. All use `writing` settings for pattern, spacing, style, color, and thickness. Day, Notes, and Standup inherit the same 5mm cell spacing from `WRITING`. Standup shares Notes grid defaults. Day defaults to two grids: Primary (8 rows), then Secondary (25 rows filling the remaining page), each with one checkbox column. Preserve this user-approved row allocation, shortened headings, and 5mm spacing. Center grid checkboxes within cells using the shared grid geometry. Keep the section list configurable, and keep checkboxes and section titles in `lib/sections.typ`.
+- End horizontal grid strokes at the final whole-cell vertical boundary; do not add a partial-cell extension on the right. Use the shared column count for the grid width and final vertical stroke so rounding cannot drop that boundary. Keep checkboxes aligned with the centered whole-cell geometry.
 - Keep the final horizontal grid boundary visible. Pass configured Day row counts through grid geometry to preserve the last row despite layout rounding. Reuse the native horizontal-line renderer for both lines and grids, and position grid strokes directly to avoid tile rounding and clipping at the bottom boundary.
 - Default Day checkboxes are `4mm - 1.5pt` squares: 2px smaller in each dimension using the 96-dpi reference pixel. Preserve their horizontal and vertical cell centers as size changes.
 - Preserve the default portrait toolbar clearance and gray navigator's vertical position. Both navigation rows have configurable horizontal alignment.

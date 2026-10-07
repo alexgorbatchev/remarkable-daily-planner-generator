@@ -8,6 +8,20 @@
 // Inspect generated shapes and positions, rather than configuration constants.
 #let SIZE = (width: 32mm, height: 22mm)
 
+// Every horizontal stroke must end at the final whole-cell column boundary.
+#for spacing in (5mm, 6mm) {
+  for width in (30mm, 32mm, 34mm, 148mm) {
+    let background = writing-pattern((width: width, height: 30mm), (..config.WRITING, pattern: "grid", spacing: spacing))
+    let horizontals = descendants(background, place).filter(it => it.body.at("length", default: none) != none)
+    let verticals = descendants(background, place).filter(it => it.body.at("length", default: none) == none)
+    let right = calc.floor(width / spacing) * spacing
+    assert.eq(verticals.last().dx, right, message: "Grid needs its final whole-cell vertical boundary")
+    for boundary in horizontals {
+      assert.eq(boundary.body.length, right, message: "Grid strokes must not extend beyond the last complete column")
+    }
+  }
+}
+
 // Smaller default checkboxes retain the same cell centers in both axes.
 #for section in config.daily_planner_sections {
   let original = (..section, checkbox_size: 4mm)
@@ -45,9 +59,9 @@
 #let CENTERED_ROW_SETTINGS = (..config.daily_planner_sections.first(), columns: 1, checkbox_size: 4mm, writing: (..config.WRITING, pattern: "grid", spacing: 6mm))
 #let CENTERED_ROW = checkbox-row(CENTERED_ROW_SETTINGS, 32mm)
 #assert.eq(descendants(CENTERED_ROW, place).len(), 1)
-#assert.eq(descendants(CENTERED_ROW, place).first().dx, 1.5mm)
+#assert.eq(descendants(CENTERED_ROW, place).first().dx, 2mm)
 
-#for (width, expected) in ((32mm, (1.5mm, 13.5mm)), (34mm, (2.5mm, 14.5mm)), (30mm, (1mm, 13mm))) {
+#for (width, expected) in ((32mm, (2mm, 14mm)), (34mm, (3mm, 15mm)), (30mm, (1mm, 13mm))) {
   let row = checkbox-row((..CENTERED_ROW_SETTINGS, columns: 2), width)
   assert.eq(descendants(row, place).map(it => it.dx), expected)
   assert.eq(descendants(row, rect).len(), 2)
@@ -68,7 +82,7 @@
   assert.eq(descendants(pattern, rect).len(), 0)
 }
 
-#for (spacing, width, height) in ((5mm, 31mm, 21mm), (6mm, 31mm, 19mm)) {
+#for (spacing, width, height) in ((5mm, 30mm, 21mm), (6mm, 30mm, 19mm)) {
   let pattern = writing-pattern(SIZE, (..config.WRITING, pattern: "grid", spacing: spacing))
   let shapes = descendants(pattern, box)
   assert.eq(shapes.len(), 1)
@@ -152,6 +166,13 @@
 #let DAY = daily-planner(year: 2026, month: 9, day: 30)
 #let DAY_AREAS = descendants(DAY, block).filter(it => it.at("height", default: auto) != auto)
 #let DAY_TITLES = config.daily_planner_sections.map(it => it.title_label)
+#for (index, section) in config.daily_planner_sections.enumerate() {
+  // Explicit inputs check requested allocations; ordinary fixtures follow config.
+  let expected_rows = int(sys.inputs.at("expected-objective-rows-" + str(index), default: str(section.lines_count)))
+  assert.eq(DAY_AREAS.at(index).height, expected_rows * section.writing.spacing, message: "Objective writing area must fit every requested row")
+  let body = section-writing-body((width: config.page.width - 2 * config.page.margin_x, height: DAY_AREAS.at(index).height), section)
+  assert.eq(descendants(body, place).filter(it => it.body.func() == box).len(), if section.checkbox_show { expected_rows } else { 0 }, message: "Every objective row needs its own checkbox")
+}
 #assert.eq(DAY_AREAS.len(), config.daily_planner_sections.len())
 #assert.eq(descendants(DAY, block).filter(it => it.at("height", default: auto) == auto).map(it => plain(it.body)).filter(it => it in DAY_TITLES), DAY_TITLES)
 #for index in range(DAY_AREAS.len()) {

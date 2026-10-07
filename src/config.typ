@@ -163,19 +163,19 @@
 // - Planning: writing: (..WRITING, spacing: 10mm) for more space
 #let daily_planner_sections = (
   (
-    title_label: "Primary Objectives",
+    title_label: "Primary",
     title_font_size: 11pt,
     columns: 1,
-    lines_count: 5,
+    lines_count: 8,
     writing: WRITING,
     checkbox_show: true,
     checkbox_size: 4mm - 1.5pt,
     checkbox_color: 200
   ),
   (
-    title_label: "Secondary Objectives",
+    title_label: "Secondary",
     title_font_size: 11pt,
-    lines_count: 27,
+    lines_count: 25,
     writing: WRITING,
     checkbox_show: true,
     checkbox_size: 4mm - 1.5pt,
@@ -185,7 +185,7 @@
 
 // Daily notes configuration
 #let daily_notes = (
-  writing: (..WRITING, pattern: "grid", thickness: 1pt),
+  writing: WRITING,
 )
 
 // Standup shares the Notes grid defaults; override writing independently here.

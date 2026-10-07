@@ -21,8 +21,8 @@ Pages are grouped to make day-to-day navigation easy: all Daily Planner pages fo
 ### 2. Daily Planner Pages
 Structured for engineering workflows:
 
-- Primary Objectives: Five grid rows for the day's main objectives
-- Secondary Objectives: Twenty-seven grid rows for additional objectives
+- Primary: Eight grid rows for the day's main objectives
+- Secondary: Twenty-five grid rows for additional objectives
 
 Both sections use 5mm square cells, matching Notes and Standup. Each row has one checkbox centered in its first cell. Checkbox size, row counts, section titles, and writing patterns are configurable.
 
@@ -78,6 +78,8 @@ The 2027 PDFs use the 5mm objective grids shown in the previews. The 2026 distri
 ![Calendar View / Weekends](preview/calendar-view--weekends.png)
 
 ### Day view
+
+The preview shows five Primary rows and twenty-seven Secondary rows. The configured defaults are eight Primary rows and twenty-five Secondary rows, with headings “Primary” and “Secondary”.
 
 ![Day view with five Primary Objectives rows, twenty-seven Secondary Objectives rows, and centered checkboxes](preview/day-view.png)
 
@@ -218,9 +220,9 @@ The following settings are available in `src/config.typ`:
 // Daily planner sections (fully customizable)
 #let daily_planner_sections = (
   (
-    title_label: "Primary Objectives",
+    title_label: "Primary",
     title_font_size: 11pt,
-    lines_count: 5,
+    lines_count: 8,
     writing: WRITING,
     checkbox_show: true,
     // Number of checkboxes per row (default: 1). Grid checkboxes are centered
@@ -230,9 +232,9 @@ The following settings are available in `src/config.typ`:
     checkbox_color: 200
   ),
   (
-    title_label: "Secondary Objectives",
+    title_label: "Secondary",
     title_font_size: 11pt,
-    lines_count: 27,
+    lines_count: 25,
     writing: WRITING,
     checkbox_show: true,
     checkbox_size: 4mm - 1.5pt,
@@ -242,7 +244,7 @@ The following settings are available in `src/config.typ`:
 
 // Daily notes configuration
 #let daily_notes = (
-  writing: (..WRITING, pattern: "grid", thickness: 1pt),
+  writing: WRITING,
 )
 
 // Optional standup heading and the same grid defaults as Notes.

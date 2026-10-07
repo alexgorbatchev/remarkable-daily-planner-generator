@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-10-01 21:54
+last_modified: 2026-10-07 13:47
 status: current
 ---
 
@@ -41,6 +41,7 @@ This repository generates linked PDF planners with Typst and Bash.
 - For behavior changes outside `scripts/`, update corresponding tests and require 90% code coverage. No Typst coverage tooling is currently configured; report that limitation rather than claiming coverage.
 - Where tests exist, work red/green and temporarily disable the change to confirm the tests fail.
 - For layout changes, render affected pages and inspect them; compilation alone does not establish visual correctness.
+- Preserve the approved Day grid appearance. Notes and Standup must inherit its complete `WRITING` defaults, including stroke thickness and dot pattern; compare generated strokes across actual view callbacks, not just cell spacing. Keep explicit per-view overrides configurable.
 
 ## Boundaries
 

@@ -1,10 +1,11 @@
 // Shared backgrounds for Notes, Standup, and the Day writing sections.
 #let grid-geometry(size, spacing, rows: auto) = {
-  let width = calc.min(calc.floor(size.width / spacing) * spacing + 1mm, size.width)
+  let columns = int(calc.floor(size.width / spacing))
+  let width = columns * spacing
   let intervals = if rows == auto { int(calc.floor(size.height / spacing)) } else { rows }
   let height = calc.min(intervals * spacing + 1mm, size.height)
   let inset = -0.3mm
-  (width: width, height: height, left: (size.width - width) / 2, top: inset, inset: inset)
+  (width: width, height: height, columns: columns, left: (size.width - width) / 2, top: inset, inset: inset)
 }
 
 #let horizontal-lines(size, spacing, stroke, rows: auto) = {
@@ -23,7 +24,7 @@
     let geometry = grid-geometry(size, settings.spacing, rows: rows)
     let grid = {
       horizontal-lines(geometry, settings.spacing, stroke, rows: rows)
-      for index in range(0, int(calc.floor(geometry.width / settings.spacing)) + 1) {
+      for index in range(0, geometry.columns + 1) {
         place(top + left, dx: index * settings.spacing, line(start: (0pt, 0pt), end: (0pt, geometry.height), stroke: stroke))
       }
     }
