@@ -55,3 +55,8 @@ test:
 
 # Check shell syntax and compile both planner configurations.
 check: lint test
+
+# Prepare dependencies for local development.
+setup:
+    typst --version
+    just migration-setup
