@@ -38,6 +38,7 @@ The Python migration runner prepares replacement backgrounds from native archive
 - Preserve all six country/weekend variant filenames and both README generated-block markers.
 - Batch builds replace only the selected year's download links and preserve other years. `tests/build-all.sh` builds actual 2027 PDFs in a scratch copy and checks both years' six-link groups.
 - `build-all.sh` updates README as well as PDFs; verify it in a scratch copy under `.tmp/`.
+- `test-run.sh` owns each test command's unique `TMPDIR` and stops its child process group before removing that directory. `test.sh` writes all compile fixtures there; `tests/build-all.sh` gives the distribution test a separate owned directory, including when run directly.
 - `preview.sh` defaults to the 2026 USA batch PDFs. For a custom PDF, supply page specs too; otherwise the built-in PAGES list selects the source PDFs.
 - Preview images belong in `preview/`, not beside these scripts. Use `OUT_DIR=.tmp/preview` during verification.
 - Use `printf` for multiline help; never heredocs. Put scratch files under `.tmp/`.

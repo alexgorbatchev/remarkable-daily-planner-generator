@@ -16,8 +16,8 @@ This repository generates linked PDF planners with Typst and Bash.
 - Include standups: `just build 2026 --standup --open`
 - Rebuild on save: `just build 2026 --watch`
 - Check shell syntax and smoke-compile both standup settings: `just check`
-- Inspect PDF page count: `pdfinfo .tmp/planner-test.pdf`
-- Render a page for inspection: `OUT_DIR=.tmp/preview just preview .tmp/planner-test.pdf 2:day`
+- Inspect a retained build from `just build 2026`: `pdfinfo build/planner-2026.pdf`.
+- Render a page for inspection: `OUT_DIR=.tmp/preview just preview build/planner-2026.pdf 2:day`
 
 ## Setup and scope
 
@@ -37,6 +37,7 @@ This repository generates linked PDF planners with Typst and Bash.
 - Keep scratch files in `.tmp/`; use `.workspaces/` for worktrees, based on main by default.
 - Keep temporary scripts used for planner generation, migration, and verification for future reuse; do not delete them during cleanup.
 - `just test` checks configuration-aware navigation content and compiles default and custom planner fixtures; it does not measure coverage or inspect visual layout.
+- `just setup` prepares the shared `.tmp/`. Test commands own unique `TMPDIR` children, stop child processes before cleanup, and remove their outputs on success, failure, and cancellation. Preserve unrelated scratch and user-generated PDFs.
 - Keep navigation appearance and behavior configurable through `src/config.typ`; preserve the approved appearance as the defaults. Regression fixtures must adapt to configured counts, labels, styles, and alignment.
 - For behavior changes outside `scripts/`, update corresponding tests and require 90% code coverage. No Typst coverage tooling is currently configured; report that limitation rather than claiming coverage.
 - Where tests exist, work red/green and temporarily disable the change to confirm the tests fail.
