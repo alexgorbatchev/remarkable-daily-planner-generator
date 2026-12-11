@@ -9,8 +9,12 @@ function diagram(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">${content}</svg>`;
 }
 
+function draw(source: string) {
+  return layoutMermaidInk(renderMermaidSvg(source), 0, 0, 700).lines;
+}
+
 function diagramPens(source: string) {
-  return new Set(layoutMermaidInk(renderMermaidSvg(source), 0, 0, 700).lines.map((line) => line.color.name));
+  return new Set(draw(source).map((line) => line.color.name));
 }
 
 test.each([
@@ -26,6 +30,23 @@ test.each([
   ["single flow", "sankey-beta\nA,B,2\nB,C,2"],
 ])("uses only black ink for an ordinary %s", (_, source) => {
   expect(diagramPens(source)).toEqual(new Set(["BLACK"]));
+});
+
+test("gives only flowchart nodes marked double-outline a second outline", () => {
+  const source = "flowchart LR\n A[One] --> B[Two]";
+  const plain = draw(source);
+  const marked = draw(`${source}\n class B double-outline`);
+  expect(marked).toHaveLength(plain.length + 1);
+  expect(draw(`${source}\n class A,B double-outline`)).toHaveLength(plain.length + 2);
+  expect(draw(`${source}\n class B nearly-double-outline`)).toEqual(plain);
+});
+
+test("draws a plain flowchart box without corner strokes", () => {
+  const svg = diagram('<g class="node"><rect x="30" y="20" width="100" height="40"/></g>').replace(
+    'width="200"',
+    'aria-roledescription="flowchart" width="200"',
+  );
+  expect(layoutMermaidInk(svg, 0, 0, 200).lines).toHaveLength(4);
 });
 
 test("keeps an authored status color and distinguishes overlapping line series", () => {

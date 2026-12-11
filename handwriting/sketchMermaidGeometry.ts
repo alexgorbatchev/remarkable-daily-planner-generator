@@ -38,7 +38,7 @@ export interface IMermaidGeometryPaint {
   readonly hatchGap?: number;
   readonly dashed?: boolean;
   readonly pointMarks?: boolean;
-  readonly boxShadow?: boolean;
+  readonly doubleOutline?: boolean;
   readonly measured?: boolean;
   readonly flowchartJoints?: Map<Point, IFlowchartJoint>;
 }
@@ -153,13 +153,13 @@ function measuredEdge(start: Point2D, end: Point2D, rng: SeededRng): Point[] {
   return pointsToRm(samples, rng, 0, 0, 0);
 }
 
-function sketchJoinedPerimeter(contour: Stroke2D, paint: IMermaidGeometryPaint, rng: SeededRng): Line {
+function sketchJoinedPerimeter(contour: Stroke2D, paint: IMermaidGeometryPaint, rng: SeededRng, maxBow = 4): Line {
   const points: Point[] = [];
   for (let i = 1; i < contour.length; i++) {
     const start = contour[i - 1]!;
     const end = contour[i]!;
     const length = distance(start, end);
-    const bow = Math.min(4, length * 0.014);
+    const bow = Math.min(maxBow, length * 0.014);
     const edge = paint.measured
       ? measuredEdge(start, end, rng)
       : pointsToRm(catmullRomSample([start, end], Math.max(1, Math.ceil(length / 12))), rng, bow, bow * 0.5, 0);
@@ -168,12 +168,31 @@ function sketchJoinedPerimeter(contour: Stroke2D, paint: IMermaidGeometryPaint, 
   return createLine(paint.style, points, paint.style.thickness);
 }
 
-function sketchOutline(contour: Stroke2D, hasCurves: boolean, paint: IMermaidGeometryPaint, rng: SeededRng): Line[] {
-  if (contour.length < 2) return [];
+function joinPenEdge(line: Line, start: Point2D, end: Point2D): Stroke2D {
+  const first = line.points[0]!;
+  const last = line.points.at(-1)!;
+  return line.points.map(({ x, y }, i): Point2D => {
+    const t = i / (line.points.length - 1);
+    return [
+      x + (start[0] - first.x) * (1 - t) + (end[0] - last.x) * t,
+      y + (start[1] - first.y) * (1 - t) + (end[1] - last.y) * t,
+    ];
+  });
+}
+
+function sketchOutline(
+  contour: Stroke2D,
+  hasCurves: boolean,
+  paint: IMermaidGeometryPaint,
+  rng: SeededRng,
+): { outer: Line[]; inner?: Line } {
+  if (contour.length < 2) return { outer: [] };
   if (paint.measured && !hasCurves && !paint.dashed) {
-    return contour
-      .slice(1)
-      .map((end, i) => createLine(paint.style, measuredEdge(contour[i]!, end, rng), paint.style.thickness));
+    return {
+      outer: contour
+        .slice(1)
+        .map((end, i) => createLine(paint.style, measuredEdge(contour[i]!, end, rng), paint.style.thickness)),
+    };
   }
   let xMin = Infinity;
   let xMax = -Infinity;
@@ -219,15 +238,18 @@ function sketchOutline(contour: Stroke2D, hasCurves: boolean, paint: IMermaidGeo
       ? sketchDashedCurve(controls, paint.style, rng, 13, 8)
       : [sketchCurve(controls, paint.style, rng, 2, isNode ? 3.2 : 1.8)];
   }
-  // Pick up a short section of one edge on a second pass.
-  if (isNode && Math.max(width, height) >= 80) {
-    const edge = rng.choice(lines).points;
-    const begin = Math.floor(edge.length * rng.uniform(0.08, 0.45));
-    const count = Math.max(3, Math.round(edge.length * rng.uniform(0.22, 0.37)));
-    const controls = edge.slice(begin, begin + count).map(({ x, y }): Point2D => [x, y]);
-    lines.push(sketchCurve(controls, paint.style, rng, 2, 2.7));
-  }
-  return lines;
+  if (!paint.doubleOutline || width === 0 || height === 0) return { outer: lines };
+  const gap = Math.min(9, width / 5, height / 5);
+  const scaleX = 1 - (2 * gap) / width;
+  const scaleY = 1 - (2 * gap) / height;
+  const inset = ([x, y]: Point2D): Point2D => [cx + (x - cx) * scaleX, cy + (y - cy) * scaleY];
+  // Follow the visible pen bow on a solid edge. Rejoin the corners where the pen overshot.
+  if (paint.dashed) return { outer: lines, inner: sketchJoinedPerimeter(points.map(inset), paint, rng, 1.4) };
+  const perimeter = hasCurves
+    ? joinPenEdge(lines[0]!, points[0]!, points.at(-1)!)
+    : lines.flatMap((line, i) => joinPenEdge(line, points[i]!, points[i + 1]!).slice(i === 0 ? 0 : 1));
+  const inner = createLine(paint.style, pointsToRm(perimeter.map(inset), rng, 0, 0, 0), paint.style.thickness);
+  return { outer: lines, inner };
 }
 
 function sketchPointMark([x, y]: Point2D, style: IHandStyle, rng: SeededRng): Line[] {
@@ -235,37 +257,6 @@ function sketchPointMark([x, y]: Point2D, style: IHandStyle, rng: SeededRng): Li
     ...sketchLine([x - 5, y - 5], [x + 5, y + 5], style, rng, { bowScale: 0.2 }),
     ...sketchLine([x - 5, y + 5], [x + 5, y - 5], style, rng, { bowScale: 0.2 }),
   ];
-}
-
-function sketchBoxShadow(edges: Line[], style: IHandStyle, rng: SeededRng): Line[] {
-  const marks: Line[] = [];
-  // A rect's second stroke runs down its right side, the third goes back across its base.
-  for (const [index, start, stop] of [
-    [1, 0.75, 0.96],
-    [2, 0.04, 0.4],
-  ] as const) {
-    const edge = edges[index]?.points;
-    if (!edge) continue;
-    const span = Math.hypot(edge.at(-1)!.x - edge[0]!.x, edge.at(-1)!.y - edge[0]!.y);
-    for (let t = start; t <= stop; t += rng.uniform(8, 12) / span) {
-      const at = (edge.length - 1) * t;
-      const a = edge[Math.floor(at)]!;
-      const b = edge[Math.ceil(at)]!;
-      const mix = at - Math.floor(at);
-      const x = a.x + mix * (b.x - a.x);
-      const y = a.y + mix * (b.y - a.y);
-      const depth = rng.uniform(6.5, 10.5);
-      const samples = catmullRomSample(
-        [
-          [x, y],
-          [x + depth * rng.uniform(0.78, 1.15), y + depth],
-        ],
-        4,
-      );
-      marks.push(createLine(style, pointsToRm(samples, rng, 0.65, 0.2, 0), style.thickness));
-    }
-  }
-  return marks;
 }
 
 export function sketchMermaidGeometry(
@@ -298,6 +289,7 @@ export function sketchMermaidGeometry(
     return ink;
   }
   const lines: Line[] = [];
+  let innerOutline: Line | undefined;
   const boundaries: Stroke2D[] = [];
   for (const points of contours) {
     if (
@@ -318,10 +310,8 @@ export function sketchMermaidGeometry(
           /[acqst]/i.test(path) ||
           (paint.flowchartJoints !== undefined && element.localName === "path" && !marker && points.length > 2);
         const outline = sketchOutline(points, hasCurves, paint, rng);
-        lines.push(...outline);
-        if (paint.boxShadow && element.localName === "rect" && !hasCurves && !paint.dashed && !paint.hatch) {
-          lines.push(...sketchBoxShadow(outline, paint.style, rng));
-        }
+        lines.push(...outline.outer);
+        innerOutline = outline.inner;
       }
     }
     if (paint.pointMarks) lines.push(...points.flatMap((p) => sketchPointMark(p, paint.style, rng)));
@@ -333,7 +323,7 @@ export function sketchMermaidGeometry(
     if (element.localName === "path" && !marker) {
       paint.flowchartJoints.set(first, { port: contour[0]!, end: "start" });
     } else if (element.localName === "polygon" || element.localName === "rect") {
-      // Mermaid draws the connectors first. Use the actual outline, excluding shadows and retraces.
+      // Mermaid draws the connectors first. Attach them to the actual outer outline.
       // Each dash is a separate stroke, even along a straight side.
       const sideCount = paint.dashed ? lines.length : /[acqst]/i.test(path) || paint.hatch ? 1 : contour.length - 1;
       const sides = lines.slice(0, sideCount).map((line) => line.points.map((p): Point2D => [p.x, p.y]));
@@ -343,5 +333,5 @@ export function sketchMermaidGeometry(
       }
     }
   }
-  return ink;
+  return innerOutline ? [...ink, innerOutline] : ink;
 }

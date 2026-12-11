@@ -226,6 +226,8 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
     }
     if (!color || color === "WHITE") return;
     const isLinePlot = plot?.[1] === "line";
+    const isFlowchartNode =
+      diagramType === "flowchart" && (tag === "rect" || tag === "polygon") && /\bnode\b/.test(classes);
     const hatchAngles = plot?.[1] === "bar" && hasLineSeries ? BAR_HATCH_ANGLES : HATCH_ANGLES;
     const style = createHandStyle({ color });
     if (isSankey && tag === "path" && /\blink\b/.test(classes)) {
@@ -240,15 +242,10 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
         {
           style,
           flowchartJoints:
-            diagramType === "flowchart" &&
-            (((tag === "rect" || tag === "polygon") && /\bnode\b/.test(classes)) ||
-              (tag === "path" && /\bflowchart-link\b/.test(classes)))
+            isFlowchartNode || (diagramType === "flowchart" && tag === "path" && /\bflowchart-link\b/.test(classes))
               ? flowchartJoints
               : undefined,
-          boxShadow:
-            diagramType === "flowchart" &&
-            tag === "rect" &&
-            /\bnode\b/.test(element.parentElement?.getAttribute("class") ?? ""),
+          doubleOutline: isFlowchartNode && /(?:^|\s)double-outline(?:\s|$)/.test(classes),
           measured: Boolean(plot) || (diagramType === "xychart" && /\b(?:bottom|left|right|top)-axis\b/.test(classes)),
           hatch: isDataFill || isSolidMark,
           hatchGap: isSolidMark ? 1.3 : undefined,

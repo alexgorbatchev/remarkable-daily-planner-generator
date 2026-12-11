@@ -23,6 +23,7 @@ const NODE = z
     tag: TEXT.optional(),
     lines: z.array(TEXT).default([]),
     dashed: z.boolean().default(false),
+    doubleOutline: z.boolean().optional(),
   })
   .transform((node, ctx) => {
     const id = node.id ?? node.name;

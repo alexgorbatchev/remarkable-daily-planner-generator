@@ -53,14 +53,23 @@ test("wraps a long card name between words and keeps both rows inside the card",
   expect(inkInBand(letters, 55, 83).length).toBeGreaterThan(4);
 });
 
-test("joins an arrow to the facing side of a dashed card", () => {
+test("adds an inner outline only to a positioned node that opts in", () => {
+  for (const kind of ["card", "decision"]) {
+    const node = { name: "A", kind, x: 20, y: 60, width: 130, height: 90 };
+    const plain = draw({ nodes: [node] }).lines;
+    expect(draw({ nodes: [{ ...node, doubleOutline: false }] }).lines).toEqual(plain);
+    expect(draw({ nodes: [{ ...node, doubleOutline: true }] }).lines).toHaveLength(plain.length + 1);
+  }
+});
+
+test.each([false, true])("joins an arrow to a dashed card with doubleOutline=%s", (doubleOutline) => {
   const { lines } = draw(
     {
       width: 380,
       height: 200,
       nodes: [
         { name: "A", x: 20, y: 60, width: 80, height: 80 },
-        { name: "B", x: 200, y: 50, width: 80, height: 100, dashed: true },
+        { name: "B", x: 200, y: 50, width: 80, height: 100, dashed: true, doubleOutline },
       ],
       arrows: [{ from: "A", to: "B" }],
     },

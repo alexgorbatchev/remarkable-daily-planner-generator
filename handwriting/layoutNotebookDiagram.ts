@@ -39,10 +39,13 @@ function zoneFrame(zone: INotebookZone): string {
 
 function nodeRows(node: INotebookNode): string {
   const isDecision = node.kind === "decision";
+  const inset = node.doubleOutline ? 9 : 0;
+  const width = node.width - 2 * inset;
+  const height = node.height - 2 * inset;
   const rows: ITextRow[] = [];
   function wrap(text: string, size: number) {
     // The widest possible line in a diamond straddles its horizontal middle.
-    const wrapWidth = isDecision ? node.width * (1 - size / node.height) - 10 : node.width - 16;
+    const wrapWidth = isDecision && height > 0 ? width * (1 - size / height) - 10 : width - 16;
     let row = "";
     for (const word of text.split(/\s+/u)) {
       if (textWidth(word, size) > wrapWidth) throw new Error(`node "${node.id}" needs more width for "${word}"`);
@@ -58,15 +61,15 @@ function nodeRows(node: INotebookNode): string {
   wrap(node.name, 17);
   for (const line of node.lines) wrap(line, 13);
   const gap = 4;
-  const textHeight = rows.reduce((height, row) => height + row.size, 0) + gap * (rows.length - 1);
-  if (textHeight > node.height - 12) throw new Error(`node "${node.id}" needs more height for its text`);
+  const textHeight = rows.reduce((sum, row) => sum + row.size, 0) + gap * (rows.length - 1);
+  if (textHeight > height - 12) throw new Error(`node "${node.id}" needs more height for its text`);
   const centerX = node.x + node.width / 2;
   let rowTop = (node.height - textHeight) / 2;
   return rows
     .map(({ text, size }) => {
       if (isDecision) {
         const distance = Math.max(Math.abs(rowTop - node.height / 2), Math.abs(rowTop + size - node.height / 2));
-        const span = node.width * (1 - (2 * distance) / node.height) - 10;
+        const span = width * (1 - (2 * distance) / height) - 10;
         if (textWidth(text, size) > span)
           throw new Error(`decision "${node.id}" needs more width or height for "${text}"`);
       }
@@ -86,7 +89,8 @@ function nodeCard(node: INotebookNode): string {
       ? `polygon points="${cx},${y} ${x + width},${cy} ${cx},${y + height} ${x},${cy}"`
       : `rect x="${x}" y="${y}" width="${width}" height="${height}"`;
   const dash = node.dashed ? ' stroke-dasharray="8 5"' : "";
-  return `<g class="node"><${outline} fill="white" stroke="black"${dash}/></g>${nodeRows(node)}`;
+  const classes = node.doubleOutline ? "node double-outline" : "node";
+  return `<g class="${classes}"><${outline} fill="white" stroke="black"${dash}/></g>${nodeRows(node)}`;
 }
 
 export function layoutNotebookDiagram(

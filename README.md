@@ -293,6 +293,7 @@ Place a fenced Mermaid block wherever the diagram should appear. For example, th
 ```mermaid
 flowchart LR
   A[Pack kit] --> B[Visit site] --> C[Log notes]
+  class B double-outline
 ```
 
 - [ ] Bring the field notebook
@@ -301,6 +302,8 @@ flowchart LR
 Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with loosely traced outlines. Box labels, branch labels, and chart text use the same small-cap handwriting as the surrounding notes. In open space, each branch leaves near the middle of the facing side of a decision diamond and follows its own sweep toward the next box. Labels sit close to the ink, above horizontal arrows and on the outer sides of paired vertical arrows. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. A bar and a line can share the black pen. A second line series gets a different color so you can follow it through a crossing. You can also set a color explicitly in Mermaid, for example to mark a status. The diagram fits the writing width, and the next entry starts below it.
 
 Edit the Mermaid source and generate a fresh page to change a diagram as a group. The renderer works offline. Words outside the handwriting alphabet use local font outlines, and image nodes produce an error.
+
+Flowchart boxes use a single outline by default. Apply the `double-outline` class to a box or decision diamond to draw a second line just inside its border.
 
 ### Positioned diagrams
 
@@ -324,7 +327,7 @@ A two-card diagram needs only positions, names, and a connection.
 {
   "nodes": [
     { "name": "Receive", "x": 12, "y": 12 },
-    { "name": "Inspect", "x": 240, "y": 12 }
+    { "name": "Inspect", "x": 240, "y": 12, "doubleOutline": true }
   ],
   "arrows": [{ "from": "Receive", "to": "Inspect" }]
 }
@@ -334,7 +337,7 @@ Coordinates start at the canvas's upper left. Cards default to 160 units wide, w
 
 | Element | Authoring options |
 | --- | --- |
-| `nodes` | Set `x`, `y`, and `name`. Add an `id` for references independent of the display name, a `tag` above the name, and a `lines` array below. Use `"kind": "decision"` for a diamond or `"dashed": true` for a dashed outline. |
+| `nodes` | Set `x`, `y`, and `name`. Add an `id` for references independent of the display name, a `tag` above the name, and a `lines` array below. Use `"kind": "decision"` for a diamond, `"dashed": true` for a dashed outer outline, or `"doubleOutline": true` to add a solid inner outline. |
 | `zones` | Give a group frame an `x`, `y`, `width`, `height`, and `label`. An optional `detail` sits below the frame's label. Place its cards in the same canvas coordinates. |
 | `headings` | Place a free-standing `text` heading at `x`, `y`, optionally with one line of `detail`. |
 | `arrows` | Set `from` and `to` to each node’s `id`, or its `name` when it has no separate ID. Supply an ordered `via` array of `[x, y]` waypoints to steer a route, or an open SVG `path` in canvas coordinates for exact ports and curves. `dashed` and `twoWay` control the shaft and heads. |

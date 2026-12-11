@@ -1,10 +1,15 @@
 import assert from "node:assert";
 import { DOMParser } from "@xmldom/xmldom";
 import { describe, expect, test } from "bun:test";
+import type { Point } from "rmscene-ts";
 import { SeededRng } from "../SeededRng.ts";
 import { sketchMermaidGeometry, type IMermaidGeometryPaint } from "../sketchMermaidGeometry.ts";
 import { createHandStyle } from "../strokePhysics.ts";
 import type { Point2D } from "../types.ts";
+
+function orient(a: Point, b: Point, c: Point): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
 
 function draw(
   markup: string,
@@ -116,14 +121,7 @@ describe("Mermaid geometry", () => {
 
   test("gives straight sides separate pen strokes and leaves disconnected subpaths disconnected", () => {
     const box = draw('<rect x="5" width="180" height="65"/>');
-    expect(box).toHaveLength(5);
-    const retrace = box.at(-1)!;
-    const span = Math.hypot(
-      retrace.points[0]!.x - retrace.points.at(-1)!.x,
-      retrace.points[0]!.y - retrace.points.at(-1)!.y,
-    );
-    expect(span).toBeGreaterThan(10);
-    expect(span).toBeLessThan(110);
+    expect(box).toHaveLength(4);
     expect(draw('<polygon points="0,-25 25,0 0,25 -25,0"/>').length).toBe(4);
     expect(draw('<polyline points="0,10 20,0 40,30"/>').length).toBe(2);
     const farPaths = draw('<path d="M0 0h20 m100 100v20"/>');
@@ -151,30 +149,40 @@ describe("Mermaid geometry", () => {
     expect(dashed[1].points[0]!.x - dashed[0].points.at(-1)!.x).toBeGreaterThan(4);
   });
 
-  test("flow box shadow marks touch the drawn lower right edges and leave the connector ports clear", () => {
+  test("boxes have no corner marks and can add a closed inner outline in the same pen", () => {
     const box = '<rect x="20" y="18" width="180" height="90"/>';
-    const outline = draw(box);
-    const shadow = draw(box, { boxShadow: true }).slice(outline.length);
-    expect(shadow.length).toBeGreaterThanOrEqual(5);
-    for (const { points } of shadow) {
-      const first = points[0]!;
-      const last = points.at(-1)!;
-      expect(first.x).toBeGreaterThan(125);
-      expect(first.y).toBeGreaterThan(73);
-      expect(last.x - first.x).toBeGreaterThan(3);
-      expect(last.y - first.y).toBeGreaterThan(3);
-      const misses = outline.slice(1, 3).flatMap((edge) =>
-        edge.points.slice(1).map((b, i) => {
-          const a = edge.points[i]!;
-          const dx = b.x - a.x,
-            dy = b.y - a.y;
-          const ratio = Math.max(0, Math.min(1, ((first.x - a.x) * dx + (first.y - a.y) * dy) / (dx * dx + dy * dy)));
-          return Math.hypot(first.x - a.x - ratio * dx, first.y - a.y - ratio * dy);
-        }),
-      );
-      expect(Math.min(...misses)).toBeLessThan(0.01);
+    for (const dashed of [false, true]) {
+      const outer = draw(box, { dashed });
+      if (!dashed) expect(outer).toHaveLength(4);
+      const doubled = draw(box, { dashed, doubleOutline: true });
+      expect(doubled.slice(0, -1)).toEqual(outer);
+      const inner = doubled.at(-1)!;
+      const first = inner.points[0]!;
+      const last = inner.points.at(-1)!;
+      expect(Math.hypot(first.x - last.x, first.y - last.y)).toBeLessThan(0.01);
+      expect(inner.points.every(({ x, y }) => x > 20 && x < 200 && y > 18 && y < 108)).toBe(true);
+      expect(inner.thicknessScale).toBe(outer[0]!.thicknessScale);
+      expect(inner.color).toEqual(outer[0]!.color);
     }
-    expect(draw(box, { boxShadow: true, hatch: true })).toEqual(draw(box, { hatch: true }));
+  });
+
+  test("keeps the two outlines apart when long hand-drawn edges bow inwards", () => {
+    const [top, right, bottom, left, inner] = draw(
+      '<rect x="20" y="18" width="800" height="90"/>',
+      { doubleOutline: true },
+      undefined,
+      1,
+    );
+    for (const edge of [top!, right!, bottom!, left!]) {
+      for (const [i, b] of edge.points.slice(1).entries()) {
+        const a = edge.points[i]!;
+        const crosses = inner!.points.slice(1).some((d, j) => {
+          const c = inner!.points[j]!;
+          return orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0;
+        });
+        expect(crosses).toBe(false);
+      }
+    }
   });
 
   test("opens triangular flow and message arrowheads while preserving other marker shapes", () => {
