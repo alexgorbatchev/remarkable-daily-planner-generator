@@ -6,7 +6,10 @@ import {
   type Dir,
   type LayoutGraph,
 } from "@mermaid-js/core/layout";
+import { streamWriter } from "@mermaid-js/core/svg";
+import { routePath } from "@mermaid-js/shared/svg/route";
 import { expect, test } from "bun:test";
+import { pointsOnPath } from "points-on-path";
 import { layoutMermaidFlowchart } from "../layoutMermaidFlowchart.ts";
 
 function graph(pairs: readonly string[], direction: Dir = "TB"): LayoutGraph {
@@ -68,8 +71,16 @@ test("a decision can fan out around an intervening action while its centre branc
   const centre = result.nodes.get("A")!.x;
   expect(result.edges.get("A-C")!.points.every((p) => p.x === centre)).toBe(true);
   const open = result.edges.get("A-B")!;
-  expect(open.curve).toBe("curved");
-  expect(open.points[0]!.x).toBeLessThan(centre);
+  const start = open.points[0]!,
+    end = open.points.at(-1)!;
+  expect(start.x).toBeLessThan(centre);
+  const { d } = routePath(streamWriter(), open.points, open.curve!, 0, 0);
+  const dx = end.x - start.x,
+    dy = end.y - start.y;
+  const offsets = pointsOnPath(d)[0]!.map(
+    ([x, y]) => Math.abs(dx * (y - start.y) - dy * (x - start.x)) / Math.hypot(dx, dy),
+  );
+  expect(Math.max(...offsets)).toBeGreaterThan(4);
 });
 
 test("keeps group boundary routes and a label with no clear place beside the arrow", () => {

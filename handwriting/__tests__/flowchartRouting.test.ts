@@ -51,6 +51,21 @@ function deviation([x, y]: Point, a: Point, b: Point) {
   return Math.abs(dx * (y - a[1]) - dy * (x - a[0])) / Math.hypot(dx, dy);
 }
 
+// A single sweep can tighten or flatten, but it cannot turn back the other way into an S.
+function expectSingleSweep(shaft: Point[]) {
+  const headings = shaft.slice(1).map(([x, y], i) => Math.atan2(y - shaft[i]![1], x - shaft[i]![0]));
+  let clockwise = 0;
+  let counterclockwise = 0;
+  for (const [i, heading] of headings.slice(1).entries()) {
+    const delta = heading - headings[i]!;
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+    expect(Math.abs(turn)).toBeLessThan(Math.PI / 4);
+    clockwise += Math.max(0, turn);
+    counterclockwise += Math.max(0, -turn);
+  }
+  expect(Math.min(clockwise, counterclockwise)).toBeLessThan((5 * Math.PI) / 180);
+}
+
 // Compare gestures in their own coordinates so different box sizes or shifted
 // ports alone cannot disguise two copies of the same curve.
 function sidewaysProgress(shaft: Point[], forwardAxis: number, progress: number) {
@@ -124,11 +139,7 @@ for (const direction of ["TD", "BT", "LR", "RL"]) {
       const my = cy + (Math.sign(box.y - cy) * ry) / 2;
       expect(Math.hypot(start[0] - mx, start[1] - my)).toBeLessThan(Math.min(rx, ry) * 0.15);
       expect(Math.max(...shaft.map((point) => deviation(point, start, end)))).toBeGreaterThan(4);
-      // Consecutive tangents along the sampled ink turn gradually through the bend.
-      const headings = shaft.slice(1).map(([x, y], i) => Math.atan2(y - shaft[i]![1], x - shaft[i]![0]));
-      for (let i = 1; i < headings.length; i++) {
-        expect(Math.cos(headings[i]! - headings[i - 1]!)).toBeGreaterThan(Math.cos(Math.PI / 4));
-      }
+      expectSingleSweep(shaft);
       const [tip, left, right] = marker;
       assert(tip && left && right);
       const base: Point = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
@@ -172,7 +183,11 @@ test("four outcomes have visibly separate curved arrows on each side of the deci
 
 test("branches that both turn inward under a wide diamond finish their bends at different points", () => {
   const document = render("flowchart LR\n A{Which entrance will you use?} --> B[L]\n A --> C[R]");
-  const [left, right] = ["L_A_B_0", "L_A_C_0"].map((id) => sidewaysProgress(edge(document, id).shaft, 0, 0.25));
+  const [left, right] = ["L_A_B_0", "L_A_C_0"].map((id) => {
+    const { shaft } = edge(document, id);
+    expectSingleSweep(shaft);
+    return sidewaysProgress(shaft, 0, 0.25);
+  });
   expect(Math.abs(left! - right!)).toBeGreaterThan(0.2);
 });
 

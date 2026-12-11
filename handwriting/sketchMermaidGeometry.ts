@@ -327,7 +327,10 @@ export function sketchMermaidGeometry(
     } else {
       boundaries.push(points);
       if (paint.outline !== false) {
-        const hasCurves = /[acqst]/i.test(path);
+        // Keep a sampled flowchart shaft in one pen stroke, including its two anchors.
+        const hasCurves =
+          /[acqst]/i.test(path) ||
+          (paint.flowchartJoints !== undefined && element.localName === "path" && !marker && points.length > 2);
         const outline = sketchOutline(points, hasCurves, paint, rng);
         lines.push(...outline);
         if (paint.boxShadow && element.localName === "rect" && !hasCurves && !paint.dashed && !paint.hatch) {

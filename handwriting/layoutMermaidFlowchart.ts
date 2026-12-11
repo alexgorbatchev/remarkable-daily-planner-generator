@@ -8,7 +8,6 @@ import {
   type RoutePoint,
 } from "@mermaid-js/core/layout";
 import { streamWriter } from "@mermaid-js/core/svg";
-import { routePath } from "@mermaid-js/shared/svg/route";
 import { pointsOnPath } from "points-on-path";
 import { SeededRng } from "./SeededRng.ts";
 
@@ -48,13 +47,14 @@ function cityBlock(a: Point, b: Point): number {
   return Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
 }
 
-// Sweep from the facing slope and arrive square to the target.
+// A quadratic has one bend. Its control point sets the sweep without reversing the turn.
 function decisionSweep(
   source: LayoutModelNode,
   end: RoutePoint,
   direction: LayoutModel["direction"],
   fraction: number,
   sourceId: string,
+  markerRoom: number,
 ): RoutePoint[] | undefined {
   const vertical = direction === "TB" || direction === "BT";
   const forward = direction === "TB" || direction === "LR" ? 1 : -1;
@@ -74,24 +74,28 @@ function decisionSweep(
     y: source.y + (vertical ? forward * forwardRadius : sideOffset),
     axis: vertical ? "h" : "v",
   };
-  // Take one branch along the flow before swinging out. Vary that side between
-  // decisions while keeping the gesture stable when the page is regenerated.
-  const side = Bun.hash.crc32(sourceId) & 1 ? -1 : 1;
-  const followsFlow = Math.sign(across) === side;
-  if (inward || followsFlow) {
-    // Spread a broad S across the run. On an almost axial branch, finish the bend
-    // sooner so the small sideways movement is visible at notebook scale.
-    const aspect = Math.abs(Math.abs(across) - sideRadius) / (forward * along - forwardRadius);
-    const reach = Math.min(1, 0.36 + 1.6 * aspect) * (followsFlow ? 1 : 0.65);
-    const release = {
-      x: vertical ? end.x : start.x + (end.x - start.x) * reach,
-      y: vertical ? start.y + (end.y - start.y) * reach : end.y,
-      axis: end.axis,
-    };
-    return reach < 1 ? [{ ...start, axis: end.axis }, release, end] : [{ ...start, axis: end.axis }, end];
-  }
-  const corner = { x: vertical ? end.x : start.x, y: vertical ? start.y : end.y, axis: start.axis };
-  return [start, corner, end];
+  const broadSide = Bun.hash.crc32(sourceId) & 1 ? 1 : -1;
+  const broad = Math.sign(across) === broadSide;
+  // The shallow stroke aims toward its box. The broader stroke swings past it,
+  // or bows out from under the diamond when the box is tucked beneath it.
+  const [sideways, advance] = !broad ? [1, 0.245] : inward ? [-0.25, 0.72] : [1.25, 0.1];
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const curve = streamWriter()
+    .path()
+    .moveTo(start.x, start.y)
+    .quadTo(
+      start.x + dx * (vertical ? sideways : advance),
+      start.y + dy * (vertical ? advance : sideways),
+      end.x,
+      end.y,
+    )
+    .done();
+  // Mermaid trims the first and last segments to make room for its arrowheads.
+  const interior = pointsOnPath(curve, 0.12)[0]!.filter(
+    ([x, y]) => Math.hypot(x - start.x, y - start.y) > markerRoom && Math.hypot(x - end.x, y - end.y) > markerRoom,
+  );
+  return [start, ...interior.map(([x, y]) => ({ x, y, axis: end.axis })), end];
 }
 
 function decisionBranches(graph: LayoutGraph, model: LayoutModel) {
@@ -229,20 +233,11 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
     if (!direct || travelled > direct + 0.01) continue;
     const source = model.nodes.get(edge.source)!;
     const fraction = fractions.get(edge.id);
-    const sweep = fraction === undefined ? undefined : decisionSweep(source, b, model.direction, fraction, edge.source);
-    const points = sweep ?? [a, b];
-    let path: Point[] = points;
-    if (sweep) {
-      const head = graph.headRoom ?? 0;
-      const { d } = routePath(
-        streamWriter(),
-        sweep,
-        "curved",
-        edge.heads?.source ? head : 0,
-        edge.heads?.target === false ? 0 : head,
-      );
-      path = [sweep[0]!, ...pointsOnPath(d, 0.4)[0]!.map(([x, y]) => ({ x, y })), b];
-    }
+    const sweep =
+      fraction === undefined
+        ? undefined
+        : decisionSweep(source, b, model.direction, fraction, edge.source, graph.headRoom ?? 0);
+    const path = sweep ?? [a, b];
     if (
       [...model.nodes].some(([id, box]) => id !== edge.source && id !== edge.target && pathTouchesBox(path, box)) ||
       [...labels].some(([id, box]) => id !== edge.id && pathTouchesBox(path, box)) ||
@@ -258,8 +253,8 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
       labels.set(edge.id, { ...label, ...edge.label });
     }
     paths.set(edge.id, path);
-    route.points = points;
-    route.curve = sweep ? "curved" : "linear";
+    route.points = path;
+    route.curve = "linear";
   }
   return model;
 };
