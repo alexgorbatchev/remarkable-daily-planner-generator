@@ -283,6 +283,23 @@ just ink-page notes.md notes.rm
 
 The command writes one local reMarkable v6 ink page with editable strokes and room above the title for the planner header. Choose a fresh output path for each render. If an entry exceeds the page or contains a character the handwriting alphabet cannot draw, the command reports the source line. The result is the ink component of a notebook page.
 
+### Mermaid diagrams
+
+Place a fenced Mermaid block wherever the diagram should appear. For example, this page puts a flowchart between its heading and the next task.
+
+````markdown
+# Field visit
+
+```mermaid
+flowchart LR
+  A[Pack kit] --> B[Visit site] --> C[Log notes]
+```
+
+- [ ] Bring the field notebook
+````
+
+Run the same `just ink-page` command. It fits the diagram to the writing width and resumes handwriting below it. Diagram labels and shapes become editable pen strokes. Edit the Mermaid source to change labels or connections as a group, then generate a fresh page. The renderer works offline and reports an error for image nodes.
+
 ## Building
 
 Install [Typst](https://typst.app/open-source/#download) and [just](https://just.systems/). Run `just` to list commands. The recipes forward arguments to the Bash scripts in `scripts/`.

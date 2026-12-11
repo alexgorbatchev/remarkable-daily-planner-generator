@@ -1,6 +1,8 @@
 import type { Line } from "rmscene-ts";
 import { GLYPHS } from "./constants.ts";
+import { layoutMermaidInk } from "./layoutMermaidInk.ts";
 import { renderArchitecturalText } from "./renderArchitecturalText.ts";
+import { renderMermaidSvg } from "./renderMermaidSvg.ts";
 import { SeededRng } from "./SeededRng.ts";
 import { serializeLayeredRm } from "./serializeLayeredRm.ts";
 import { markCheckbox } from "./sketchPrimitives.ts";
@@ -19,10 +21,35 @@ export function renderPageLines(source: string): Line[] {
   const rng = new SeededRng(42);
   let y = TOP;
 
-  for (const [index, raw] of source.split(/\r\n?|\n/).entries()) {
-    const row = raw.trim().replace(/\s+/gu, " ");
+  const rows = source.split(/\r\n?|\n/);
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]!.trim().replace(/\s+/gu, " ");
     if (!row) {
       if (lines.length) y += BODY.capHeight;
+      continue;
+    }
+
+    const fence = /^(`{3,}|~{3,}) ?mermaid$/i.exec(row)?.[1];
+    if (fence) {
+      const openingLine = index + 1;
+      const closing = new RegExp(`^${fence[0]}{${fence.length},}$`);
+      index = openingLine;
+      while (index < rows.length && !closing.test(rows[index]!.trim())) index++;
+      if (index === rows.length) throw new Error(`Line ${openingLine}: unclosed Mermaid fence`);
+      const diagram = rows.slice(openingLine, index).join("\n");
+      if (!diagram.trim()) throw new Error(`Line ${openingLine}: empty Mermaid diagram`);
+
+      let ink;
+      try {
+        ink = layoutMermaidInk(renderMermaidSvg(diagram), LEFT, y, RIGHT - LEFT);
+      } catch (error) {
+        throw new Error(`Line ${openingLine}: Mermaid: ${error instanceof Error ? error.message : String(error)}`, {
+          cause: error,
+        });
+      }
+      if (y + ink.height > 1840) throw new Error(`Line ${openingLine}: diagram exceeds the page height`);
+      for (const line of ink.lines) lines.push(line);
+      y += ink.height + BODY.capHeight;
       continue;
     }
 

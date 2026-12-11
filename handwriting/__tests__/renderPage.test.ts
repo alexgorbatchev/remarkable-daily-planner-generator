@@ -39,3 +39,38 @@ test("reports the source line when ink would be lost", () => {
   expect(() => renderPage("Item\n".repeat(100))).toThrow(/exceeds the page height/);
   expect(() => renderPage(" \n ")).toThrow("Page is empty");
 });
+
+test("flows fenced Mermaid diagrams between handwritten entries", () => {
+  const source = ["# Plan", "```mermaid", "flowchart LR", "  A[Plan] --> B[Build]", "```"];
+  const titleLength = ink("# Plan").length;
+  const diagram = ink(source.join("\n")).slice(titleLength);
+  expect(diagram.length).toBeGreaterThan(1);
+  const points = diagram.flatMap((line) => line.points);
+  const minY = Math.min(...points.map((point) => point.y));
+  const maxY = Math.max(...points.map((point) => point.y));
+  const result = ink([...source, "Done"].join("\r\n"));
+  const title = result.slice(0, titleLength);
+  const following = result.slice(titleLength + diagram.length);
+  expect(Math.max(...title.flatMap((line) => line.points.map((point) => point.y)))).toBeLessThan(minY);
+  expect(Math.min(...following.flatMap((line) => line.points.map((point) => point.y)))).toBeGreaterThan(maxY);
+  expect(points.every((point) => point.x >= -616 && point.x <= 616)).toBe(true);
+});
+
+test("reports the opening source line for malformed or oversized Mermaid blocks", () => {
+  expect(() => renderPage("Intro\n```mermaid\nflowchart TD")).toThrow("Line 2: unclosed Mermaid fence");
+  expect(() => renderPage("Intro\n~~~mermaid\n  \n~~~")).toThrow("Line 2: empty Mermaid diagram");
+  expect(() => renderPage("Intro\n```mermaid\nno such diagram\n```")).toThrow(/Line 2: Mermaid/);
+  const crowded = "Item\n".repeat(39) + "```mermaid\nflowchart TD\n A --> B --> C --> D\n```";
+  expect(() => renderPage(crowded)).toThrow("Line 40: diagram exceeds the page height");
+});
+
+test("lays out more than one Mermaid block on a page", () => {
+  const first = "~~~mermaid\nflowchart LR\n A --> B\n~~~";
+  const second = "````mermaid\nsequenceDiagram\n A->>B: Check\n````";
+  const firstLines = ink(first);
+  const secondLines = ink(second);
+  const combined = ink(first + "\n" + second);
+  expect(combined.length).toBe(firstLines.length + secondLines.length);
+  const bottom = Math.max(...firstLines.flatMap((line) => line.points.map((point) => point.y)));
+  expect(combined.slice(firstLines.length).every((line) => line.points.every((point) => point.y > bottom))).toBe(true);
+});
