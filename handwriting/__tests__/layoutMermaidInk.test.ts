@@ -1,6 +1,6 @@
 import { DOMParser } from "@xmldom/xmldom";
 import { expect, test } from "bun:test";
-import { readBlocks } from "rmscene-ts";
+import { readBlocks, readTree, renderSvg } from "rmscene-ts";
 import { layoutMermaidInk } from "../layoutMermaidInk.ts";
 import { renderMermaidSvg } from "../renderMermaidSvg.ts";
 import { serializeLayeredRm } from "../serializeLayeredRm.ts";
@@ -66,6 +66,33 @@ test("does not draw white or transparent paper as strokes", () => {
   );
 });
 
+test("writes flowchart branch labels beside their arrow without drawing a tag around the word", () => {
+  const svg =
+    '<svg viewBox="0 0 200 100" aria-roledescription="flowchart">' +
+    '<path d="M20 20L80 80" stroke="black" fill="none"/><g class="edgeLabel">';
+  const render = (backdrop: string) =>
+    layoutMermaidInk(svg + backdrop + '<text x="80" y="30" font-size="16">Yes</text></g></svg>', 0, 0, 200).lines;
+  expect(render('<rect x="76" y="10" width="48" height="26" rx="6" fill="white" stroke="black"/>')).toEqual(render(""));
+});
+
+test("the native page shows a heavier bar perimeter and a distinct data line over the hatch", () => {
+  const chart = diagram(
+    '<g class="bar-plot-0"><rect x="20" y="15" width="110" height="70" fill="blue"/></g>' +
+      '<g class="line-plot-1"><path d="M25 65L115 30" stroke="black" fill="none"/></g>',
+  );
+  const { lines } = layoutMermaidInk(chart, 0, 0, 200);
+  const tree = readTree(serializeLayeredRm([{ name: "Chart", lines }]));
+  const page = new DOMParser().parseFromString(renderSvg(tree, { paperSize: [200, 100] }).svg, "image/svg+xml");
+  const strokes = Array.from(page.getElementsByTagName("polyline"));
+  const widths = (pen: string) =>
+    strokes.filter((p) => p.getAttribute("stroke") === pen).map((p) => Number(p.getAttribute("stroke-width")));
+  const blue = widths("#0000ff");
+  const hatch = blue.slice(0, -1);
+  const meanHatchWidth = hatch.reduce((sum, w) => sum + w, 0) / hatch.length;
+  expect(blue.at(-1)!).toBeGreaterThan(meanHatchWidth * 1.25);
+  expect(widths("#000000")[0]!).toBeGreaterThan(meanHatchWidth * 1.6);
+});
+
 test("preserves the filled and hollow meanings of UML markers", () => {
   const svg = renderMermaidSvg("classDiagram\nWhole *-- Part\nTeam o-- Member");
   const markers = [...svg.matchAll(/<path class="marker (composition|aggregation)"[^>]*\/>/g)];
@@ -74,6 +101,16 @@ test("preserves the filled and hollow meanings of UML markers", () => {
     markers.map(([path, name]) => [name, layoutMermaidInk(diagram(path), 0, 0, 200).lines.length]),
   );
   expect(strokes.composition).toBeGreaterThan(strokes.aggregation!);
+});
+
+test("keeps a full-width XY axis on its ticks after fitting it to a notebook page", () => {
+  const svg =
+    '<svg viewBox="0 0 700 60" aria-roledescription="xychart"><g class="bottom-axis">' +
+    '<g class="axis-line"><path d="M10 30H690" stroke="black"/></g>' +
+    '<g class="ticks"><path d="M350 30v5" stroke="black"/></g></g></svg>';
+  const [axis, tick] = layoutMermaidInk(svg, 0, 0, 1120).lines;
+  expect(tick!.points[0]!.y).toBeCloseTo(48);
+  expect(axis!.points.every((p) => Math.abs(p.y - 48) <= 2.5)).toBe(true);
 });
 
 test("keeps distinct hatching on pie slices and their corresponding legend keys", () => {
@@ -111,4 +148,34 @@ test("draws weighted Sankey ribbons through the space between nodes", () => {
   expect(middle.some((p) => p.y > 25 && p.y < 170)).toBe(true);
   expect(middle.some((p) => p.y > 280 && p.y < 360)).toBe(true);
   expect(lines.some((line) => line.color.name === "BLUE")).toBe(true);
+});
+
+test("both native decision branches start on the hand-drawn diamond", () => {
+  const svg = renderMermaidSvg(`flowchart TD
+    A[Arrive] --> B{Gate open?}
+    B -->|Yes| C[Start survey]
+    B -->|No| D[Call ranger]`);
+  const { lines } = layoutMermaidInk(svg, 0, 0, 1120);
+  const borders = lines
+    .filter((line) => line.color.name === "BLUE")
+    .flatMap(({ points }) => points.slice(1).map((b, i) => ({ a: points[i]!, b })));
+  for (const direction of [-1, 1]) {
+    const branches = lines.filter((line) => {
+      const start = line.points[0]!;
+      const end = line.points.at(-1)!;
+      return line.color.name === "BLACK" && (end.x - start.x) * direction > 75 && end.y - start.y > 75;
+    });
+    expect(branches).toHaveLength(1);
+    const start = branches[0]!.points[0]!;
+    const distance = Math.min(
+      ...borders.map(({ a, b }) => {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = ((start.x - a.x) * dx + (start.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+        const clamped = Math.max(0, Math.min(1, t));
+        return Math.hypot(start.x - a.x - clamped * dx, start.y - a.y - clamped * dy);
+      }),
+    );
+    expect(distance).toBeLessThanOrEqual(1.5);
+  }
 });

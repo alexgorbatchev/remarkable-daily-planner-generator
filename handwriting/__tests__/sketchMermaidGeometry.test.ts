@@ -6,18 +6,49 @@ import { sketchMermaidGeometry, type IMermaidGeometryPaint } from "../sketchMerm
 import { createHandStyle } from "../strokePhysics.ts";
 import type { Point2D } from "../types.ts";
 
-function draw(markup: string, paint: Partial<IMermaidGeometryPaint> = {}, project = (point: Point2D) => point) {
+function draw(
+  markup: string,
+  paint: Partial<IMermaidGeometryPaint> = {},
+  project = (point: Point2D) => point,
+  seed = 7,
+) {
   const element = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
   assert(element);
   return sketchMermaidGeometry(
     element,
     project,
     { style: createHandStyle({ color: "BLUE" }), ...paint },
-    new SeededRng(7),
+    new SeededRng(seed),
   );
 }
 
 describe("Mermaid geometry", () => {
+  test("measured chart axes, ticks, and bar borders stay at their values for every pen seed", () => {
+    for (const seed of [1, 7, 33, 57, 692, 2097]) {
+      for (const length of [7, 1200]) {
+        const { points } = draw(`<path d="M0 50h${length}"/>`, { measured: true }, undefined, seed)[0]!;
+        expect(points[0]!.x).toBe(0);
+        expect(points.at(-1)!.x).toBe(length);
+        expect(points[0]!.y).toBe(50);
+        expect(points.at(-1)!.y).toBeCloseTo(50, 8);
+        expect(points.every(({ y }) => Math.abs(y - 50) <= (length === 7 ? 0.5 : 2.5))).toBe(true);
+      }
+      const perimeter = draw('<rect width="100" height="720"/>', { hatch: true, measured: true }, undefined, seed).at(
+        -1,
+      )!.points;
+      for (const [cx, cy] of [
+        [0, 0],
+        [100, 0],
+        [100, 720],
+        [0, 720],
+      ] as const) {
+        expect(perimeter.some(({ x, y }) => Math.hypot(x - cx, y - cy) < 0.001)).toBe(true);
+      }
+      expect(
+        perimeter.every(({ x, y }) => Math.min(Math.abs(x), Math.abs(x - 100), Math.abs(y), Math.abs(y - 720)) <= 2.5),
+      ).toBe(true);
+    }
+  });
   test("a filled bar has one closed pen perimeter and every hatch ends on that actual perimeter", () => {
     const strokes = draw('<rect x="18" y="30" width="210" height="600"/>', { hatch: true });
     const perimeter = strokes.at(-1)!.points;
@@ -49,6 +80,19 @@ describe("Mermaid geometry", () => {
     expect(lines.every((line) => line.points.length > 2 && line.color.name === "BLUE")).toBe(true);
   });
 
+  test("long hatch marks vary their angle and spacing across the face of a bar", () => {
+    const hatch = draw('<rect width="120" height="380"/>', { hatch: true, outline: false });
+    const crossing = hatch
+      .map(({ points }) => [points[0]!, points.at(-1)!] as const)
+      .filter(([a, b]) => Math.abs(a.x - b.x) > 119);
+    expect(crossing.length).toBeGreaterThan(8);
+    const slopes = crossing.map(([a, b]) => (b.y - a.y) / (b.x - a.x));
+    expect(Math.max(...slopes) - Math.min(...slopes)).toBeGreaterThan(0.07);
+    const heights = crossing.map(([a, b]) => (a.y + b.y) / 2);
+    const gaps = heights.slice(1).map((height, i) => Math.abs(height - heights[i]!));
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(3);
+  });
+
   test("hatches both sides of a compound path without crossing its hole", () => {
     const lines = draw('<path d="M0 0H120V100H0Z M30 25H90V75H30Z"/>', { hatch: true, outline: false });
     const points = lines.flatMap((line) => line.points);
@@ -71,7 +115,16 @@ describe("Mermaid geometry", () => {
   });
 
   test("gives straight sides separate pen strokes and leaves disconnected subpaths disconnected", () => {
-    expect(draw('<rect x="5" width="180" height="65"/>').length).toBe(4);
+    const box = draw('<rect x="5" width="180" height="65"/>');
+    expect(box).toHaveLength(5);
+    const retrace = box.at(-1)!;
+    expect(retrace.thicknessScale).toBeLessThan(box[0]!.thicknessScale);
+    const span = Math.hypot(
+      retrace.points[0]!.x - retrace.points.at(-1)!.x,
+      retrace.points[0]!.y - retrace.points.at(-1)!.y,
+    );
+    expect(span).toBeGreaterThan(10);
+    expect(span).toBeLessThan(110);
     expect(draw('<polygon points="0,-25 25,0 0,25 -25,0"/>').length).toBe(4);
     expect(draw('<polyline points="0,10 20,0 40,30"/>').length).toBe(2);
     const farPaths = draw('<path d="M0 0h20 m100 100v20"/>');
@@ -97,6 +150,33 @@ describe("Mermaid geometry", () => {
     assert(dashed[0] && dashed[1]);
     expect(dashed.length).toBeGreaterThan(4);
     expect(dashed[1].points[0]!.x - dashed[0].points.at(-1)!.x).toBeGreaterThan(4);
+  });
+
+  test("flow box shadow marks touch the drawn lower right edges and leave the connector ports clear", () => {
+    const box = '<rect x="20" y="18" width="180" height="90"/>';
+    const outline = draw(box);
+    const shadow = draw(box, { boxShadow: true }).slice(outline.length);
+    expect(shadow.length).toBeGreaterThanOrEqual(5);
+    for (const { points, thicknessScale } of shadow) {
+      const first = points[0]!;
+      const last = points.at(-1)!;
+      expect(first.x).toBeGreaterThan(125);
+      expect(first.y).toBeGreaterThan(73);
+      expect(last.x - first.x).toBeGreaterThan(3);
+      expect(last.y - first.y).toBeGreaterThan(3);
+      expect(thicknessScale).toBeLessThan(outline[0]!.thicknessScale);
+      const misses = outline.slice(1, 3).flatMap((edge) =>
+        edge.points.slice(1).map((b, i) => {
+          const a = edge.points[i]!;
+          const dx = b.x - a.x,
+            dy = b.y - a.y;
+          const ratio = Math.max(0, Math.min(1, ((first.x - a.x) * dx + (first.y - a.y) * dy) / (dx * dx + dy * dy)));
+          return Math.hypot(first.x - a.x - ratio * dx, first.y - a.y - ratio * dy);
+        }),
+      );
+      expect(Math.min(...misses)).toBeLessThan(0.01);
+    }
+    expect(draw(box, { boxShadow: true, hatch: true })).toEqual(draw(box, { hatch: true }));
   });
 
   test("opens triangular flow and message arrowheads while preserving other marker shapes", () => {

@@ -1,3 +1,4 @@
+import { DOMParser } from "@xmldom/xmldom";
 import { expect, test } from "bun:test";
 import { renderMermaidSvg } from "../renderMermaidSvg.ts";
 
@@ -10,6 +11,13 @@ test("renders a local sequence diagram with SVG text and concrete paint", () => 
 
 test("preserves Mermaid's source location for malformed diagrams", () => {
   expect(() => renderMermaidSvg("flowchart LR\n A[")).toThrow(/line 2, column 3/i);
+});
+
+test("fits flowchart boxes to short handwritten labels", () => {
+  const svg = renderMermaidSvg("flowchart LR\n A[Go] --> B[Log notes]");
+  const document = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const [short, long] = Array.from(document.getElementsByTagName("rect"), (rect) => Number(rect.getAttribute("width")));
+  expect(long!).toBeGreaterThan(short! + 12);
 });
 
 test("renders a combined bar and line chart with distinct series", () => {

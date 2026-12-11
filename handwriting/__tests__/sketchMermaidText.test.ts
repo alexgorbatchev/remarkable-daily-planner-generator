@@ -5,11 +5,33 @@ import { DOMParser } from "@xmldom/xmldom";
 import type { Line } from "rmscene-ts";
 import { sketchMermaidText } from "../sketchMermaidText.ts";
 
-function sketch(xml: string, anchor = "start", baseline = "alphabetic") {
+function sketch(xml: string, anchor = "start", baseline = "alphabetic", fontSize = 20) {
   const element = new DOMParser().parseFromString(xml, "image/svg+xml").documentElement;
   assert(element);
-  return sketchMermaidText(element, 20, anchor, baseline, 42);
+  return sketchMermaidText(element, fontSize, anchor, baseline, 42);
 }
+
+test("handwrites distinct ascenders, short letters and descenders in a mixed-case label", () => {
+  const baseline = 40;
+  const short = bounds(sketch('<text y="40">a</text>'));
+  const tall = bounds(sketch('<text y="40">b</text>'));
+  const descending = bounds(sketch('<text y="40">g</text>'));
+  expect(short.top - tall.top).toBeGreaterThan(3);
+  expect(descending.bottom - baseline).toBeGreaterThan(3);
+  expect(short.bottom - baseline).toBeLessThan(2);
+  const phrase = sketch('<text y="40">Jump quickly</text>');
+  expect(phrase).toEqual(sketch('<text y="40">Jump quickly</text>'));
+});
+
+test("gives the decimal point visible pen weight and clearance at the chart's 14 px tick size", () => {
+  const tick = sketch('<text y="20">1.5</text>', "start", "alphabetic", 14);
+  const dot = tick[2]!;
+  const five = tick[3]!;
+  expect(bounds([dot]).bottom - bounds([dot]).top).toBeLessThan(3);
+  expect(bounds([dot]).right).toBeLessThan(bounds([five]).left - 0.3);
+  // The native scene preview assigns ballpoint an ink width of 0.07 per point-width unit.
+  expect((dot.points.reduce((sum, p) => sum + p.width, 0) / dot.points.length) * 0.07).toBeGreaterThan(1.15);
+});
 
 function bounds(lines: readonly Line[]) {
   const points = lines.flatMap((line) => line.points);

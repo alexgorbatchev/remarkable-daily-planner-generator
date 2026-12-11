@@ -1,5 +1,5 @@
 import { DOMParser, type Document, type Element } from "@xmldom/xmldom";
-import type { Line, PenColorName } from "rmscene-ts";
+import type { Line, PenColorName, Point } from "rmscene-ts";
 import {
   applyToPoint,
   compose,
@@ -11,7 +11,7 @@ import {
 } from "transformation-matrix";
 import { clearInkRectangle, type IInkBounds } from "./clearInkRectangle.ts";
 import { SeededRng } from "./SeededRng.ts";
-import { sketchMermaidGeometry } from "./sketchMermaidGeometry.ts";
+import { applyPenWeight, sketchMermaidGeometry, type IFlowchartStart } from "./sketchMermaidGeometry.ts";
 import { sketchMermaidRibbon } from "./sketchMermaidRibbon.ts";
 import { sketchMermaidText } from "./sketchMermaidText.ts";
 import { createHandStyle } from "./strokePhysics.ts";
@@ -112,7 +112,9 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
   const drawWidth = w * zoom;
   const rng = new SeededRng(6941);
   const pieSlices = new Map<string, number>();
-  const isSankey = root.getAttribute("aria-roledescription") === "sankey";
+  const diagramType = root.getAttribute("aria-roledescription");
+  const flowchartStarts = new Map<Point, IFlowchartStart>();
+  const isSankey = diagramType === "sankey";
   let lines: Line[] = [];
 
   function visit(element: Element, parent: Matrix, inherited: Paint, ancestors: string) {
@@ -183,6 +185,7 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
         bottom: Math.max(a[1], b[1]),
       });
     }
+    if (diagramType === "flowchart" && tag === "rect" && /\bedgeLabel\b/.test(classes)) return;
     const plot = /\b(bar|line)-plot-(\d+)\b/.exec(classes);
     const isPie = /\bmermaid-pie\b/.test(classes) && /\b(pieCircle|legend)\b/.test(classes);
     const isSwatch = tag === "rect" && /\blegend\b/.test(classes);
@@ -205,10 +208,12 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
     if (!color || color === "WHITE") return;
     const isLinePlot = plot?.[1] === "line";
     const strokeWidth = Number.parseFloat(paint["stroke-width"] ?? "1");
-    const thickness = isLinePlot ? 2.2 : Math.max(1.35, Math.min(strokeWidth, 4));
+    const thickness = isLinePlot ? 2.5 : Math.max(1.65, Math.min(strokeWidth, 4));
     const style = createHandStyle({ color, thickness });
     if (isSankey && tag === "path" && /\blink\b/.test(classes)) {
-      lines.push(...sketchMermaidRibbon(element, project, strokeWidth, createHandStyle({ color }), rng));
+      lines.push(
+        ...sketchMermaidRibbon(element, project, strokeWidth, createHandStyle({ color }), rng).map(applyPenWeight),
+      );
       return;
     }
     lines.push(
@@ -217,6 +222,17 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
         project,
         {
           style,
+          flowchartStarts:
+            diagramType === "flowchart" &&
+            ((tag === "polygon" && /\bnode\b/.test(classes)) ||
+              (tag === "path" && /\bflowchart-link\b/.test(classes) && !element.hasAttribute("class")))
+              ? flowchartStarts
+              : undefined,
+          boxShadow:
+            diagramType === "flowchart" &&
+            tag === "rect" &&
+            /\bnode\b/.test(element.parentElement?.getAttribute("class") ?? ""),
+          measured: Boolean(plot) || (diagramType === "xychart" && /\b(?:bottom|left|right|top)-axis\b/.test(classes)),
           hatch: isDataFill || isSolidMark,
           hatchGap: isSolidMark ? 1.3 : undefined,
           hatchAngle: HATCH_ANGLES[hatchIndex % HATCH_ANGLES.length],
@@ -242,7 +258,10 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
     height,
     lines: lines.map((line) => ({
       ...line,
-      points: line.points.map((p) => ({ ...p, x: left + (p.x - xMin) * fit, y: top + (p.y - yMin) * fit })),
+      points: line.points.map((p) => {
+        const at = flowchartStarts.get(p)?.snapped;
+        return { ...p, x: left + ((at?.[0] ?? p.x) - xMin) * fit, y: top + ((at?.[1] ?? p.y) - yMin) * fit };
+      }),
     })),
   };
 }

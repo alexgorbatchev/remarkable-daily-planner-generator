@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-12-10 18:48
+last_modified: 2026-12-10 19:54
 status: current
 ---
 
@@ -12,7 +12,7 @@ This repository generates linked PDF planners with Typst and Bash.
 
 - List tasks: `just`
 - For a handwritten page, write [the supported Markdown](README.md#write-a-native-handwriting-page) and run `just ink-page notes.md notes.rm`. Use fenced Mermaid blocks for diagrams and the handwriting primitives for custom positioning.
-- Render Mermaid diagrams in the page's hand-drawn style, including handwritten labels, pen outlines, and chart hatching.
+- Render Mermaid diagrams as freehand notebook sketches. Draw a direct arrow across open space and write its branch label beside it. Use handwritten labels, irregular pen outlines and uneven chart hatching. Keep arrowheads connected and chart marks aligned with their data.
 - Native planner migrations: `just migrate --help`; setup: `just migration-setup`; checks: `just migration-test`. Cloud preparation, publication, and resumption require remarkable CLI 1.2+; see [scripts/AGENTS.md](scripts/AGENTS.md).
 - Build and open on macOS: `just build 2026 --open`
 - Include standups: `just build 2026 --standup --open`

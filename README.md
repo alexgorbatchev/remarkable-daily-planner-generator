@@ -298,7 +298,7 @@ flowchart LR
 - [ ] Bring the field notebook
 ````
 
-Run the same `just ink-page` command. Mermaid places the nodes, routes the connectors, and positions chart values. The planner draws them in editable ballpoint strokes with the same lettering as the rest of the page. Bar charts use diagonal hatching, and line charts mark each sample with a cross. The diagram fits the writing width, and the next entry starts below it.
+Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with handwritten labels and loosely traced outlines. Flowchart branches cross open space with a direct arrow and a label beside it. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. The diagram fits the writing width, and the next entry starts below it.
 
 Edit the Mermaid source and generate a fresh page to change a diagram as a group. The renderer works offline. Words outside the handwriting alphabet use local font outlines, and image nodes produce an error.
 

@@ -16,6 +16,7 @@
     "transformation-matrix": "3.1.0"
   },
   "devDependencies": {
+    "@mermaid-js/diagram-flowchart": "13.0.0-beta.5",
     "@types/bun": "latest",
     "oxfmt": "latest",
     "oxlint": "latest",
