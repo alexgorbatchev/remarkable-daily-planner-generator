@@ -3,6 +3,7 @@ import { DOMParser, type Document } from "@xmldom/xmldom";
 import { expect, test } from "bun:test";
 import { pointsOnPath, type Point } from "points-on-path";
 import { renderMermaidSvg } from "../renderMermaidSvg.ts";
+import { sketchMermaidText } from "../sketchMermaidText.ts";
 
 const DECISION = `flowchart TD
   A[Arrive] --> B{Gate open?}
@@ -81,25 +82,50 @@ function sidewaysProgress(shaft: Point[], forwardAxis: number, progress: number)
   return (at - start[acrossAxis]!) / (end[acrossAxis]! - start[acrossAxis]!);
 }
 
-// Sample each drawn segment at one-unit intervals so a long flat section cannot
-// jump over a label between two sampled points.
-function labelClearance(shaft: Point[], document: Document, id: string) {
-  const rect = group(document, "edgeLabel", id).getElementsByTagName("rect")[0]!;
-  const x = Number(rect.getAttribute("x"));
-  const y = Number(rect.getAttribute("y"));
-  const right = x + Number(rect.getAttribute("width"));
-  const bottom = y + Number(rect.getAttribute("height"));
+// The rounded SVG backing is discarded when writing native ink. Measure the
+// gap from the nearest handwritten point to a segment of the visible shaft.
+function expectArrowLabel(document: Document, id: string, outward: Point) {
+  const { shaft } = edge(document, id);
+  const element = group(document, "edgeLabel", id).getElementsByTagName("text")[0]!;
+  const fontSize = Number(document.documentElement!.getAttribute("font-size"));
+  const lines = sketchMermaidText(element, fontSize, element.getAttribute("text-anchor") ?? "start", "alphabetic", 42);
   let closest = Infinity;
-  for (const [i, [x1, y1]] of shaft.slice(1).entries()) {
-    const [x0, y0] = shaft[i]!;
-    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
-    for (let k = 0; k <= steps; k++) {
-      const px = x0 + ((x1 - x0) * k) / steps;
-      const py = y0 + ((y1 - y0) * k) / steps;
-      closest = Math.min(closest, Math.hypot(Math.max(0, x - px, px - right), Math.max(0, y - py, py - bottom)));
+  let projection = 0;
+  for (const { x, y } of lines.flatMap((line) => line.points)) {
+    for (let i = 1; i < shaft.length; i++) {
+      const [ax, ay] = shaft[i - 1]!;
+      const [bx, by] = shaft[i]!;
+      const dx = bx - ax,
+        dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      const gapX = x - (ax + t * dx),
+        gapY = y - (ay + t * dy);
+      const gap = Math.hypot(gapX, gapY);
+      if (gap < closest) {
+        closest = gap;
+        projection = gapX * outward[0] + gapY * outward[1];
+      }
     }
   }
-  return closest;
+  expect(projection).toBeGreaterThan(0.5);
+  expect(closest).toBeGreaterThan(1);
+  expect(closest).toBeLessThanOrEqual(10);
+}
+
+for (const direction of ["LR", "RL"]) {
+  test(`a horizontal arrow carries its label just above the shaft in ${direction}`, () => {
+    const document = render(`flowchart ${direction}\n A[Collect] -->|go ahead| B[Submit]`);
+    expectArrowLabel(document, "L_A_B_0", [0, -1]);
+  });
+}
+
+for (const direction of ["TD", "BT"]) {
+  test(`parallel vertical arrows carry their labels on opposite outer sides in ${direction}`, () => {
+    const document = render(`flowchart ${direction}\n A[Intake] -->|Read| B[File]\n C[Pickup] -->|Send| D[Lab]`);
+    const side = Math.sign(nodeCentre(document, "A")[0] - nodeCentre(document, "C")[0]);
+    expectArrowLabel(document, "L_A_B_0", [side, 0]);
+    expectArrowLabel(document, "L_C_D_0", [-side, 0]);
+  });
 }
 
 for (const direction of ["TD", "BT", "LR", "RL"]) {
@@ -154,9 +180,8 @@ for (const direction of ["TD", "BT", "LR", "RL"]) {
         0,
       );
       expect(group(document, "edgeLabel", id).textContent).toBe(label);
-      const clearance = labelClearance(shaft, document, id);
-      expect(clearance).toBeGreaterThan(1.5);
-      expect(clearance).toBeLessThan(26);
+      const side: Point = ["TD", "BT"].includes(direction) ? [Math.sign(box.x - cx), 0] : [0, -1];
+      expectArrowLabel(document, id, side);
     }
   });
 }

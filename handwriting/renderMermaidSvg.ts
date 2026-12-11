@@ -1,9 +1,27 @@
 import type { FlowModel } from "@mermaid-js/diagram-flowchart";
 import type { SankeyModel } from "@mermaid-js/diagram-sankey";
+import type { SequenceLayout } from "@mermaid-js/diagram-sequence";
 import type { XyChartModel } from "@mermaid-js/diagram-xychart";
 import type { MermaidConfig, Prepared } from "mermaid";
 
 const SERIES_INKS = ["#202020", "#748aa1", "#386959", "#ab4030"];
+// The widest sequence heads reach 10 SVG units into the shaft. A number badge has radius 12 plus 2 padding.
+const SEQUENCE_HEAD_WIDTH = 10;
+const SEQUENCE_BADGE_CLEARANCE = 14;
+
+function placeSequenceMessageLabel(message: SequenceLayout["messages"][number]) {
+  const { label, startX, stopX, number } = message;
+  if (!label || message.self || message.central) return message;
+  const left = label.x;
+  const right = left + label.width;
+  if (left < Math.min(startX, stopX) + SEQUENCE_HEAD_WIDTH || right > Math.max(startX, stopX) - SEQUENCE_HEAD_WIDTH)
+    return message;
+  if (number && left < number.x + SEQUENCE_BADGE_CLEARANCE && right > number.x - SEQUENCE_BADGE_CLEARANCE)
+    return message;
+  // Leave one pen stroke between the measured text box and the shaft, including on wrapped messages.
+  const y = Math.max(label.y, message.y - label.height - 1.5);
+  return { ...message, label: { ...label, y } };
+}
 
 // These plugins supply their own palettes even under Mermaid's neutral theme.
 // Set defaults through Mermaid so source-level styles and palettes retain precedence.
@@ -80,6 +98,19 @@ async function renderFromStdin(): Promise<void> {
   const source = await Bun.stdin.text();
   const prepared = await renderer.prepare(source);
   const defaults = inkDefaults(prepared);
+  const sequence = prepared.config.sequence;
+  if (prepared.diagramType === "sequence" && sequence?.boxMargin === undefined && sequence?.wrapPadding === undefined) {
+    await renderer.registerExternalDiagrams([
+      {
+        id: "notebook-sequence-labels",
+        postLayout(laid) {
+          if (laid.kind !== "custom" || laid.diagram !== "sequence") return laid;
+          const layout = laid.layout as SequenceLayout;
+          return { ...laid, layout: { ...layout, messages: layout.messages.map(placeSequenceMessageLabel) } };
+        },
+      },
+    ]);
+  }
   if (prepared.diagramType === "flowchart-v2") {
     const { config, parse } = prepared;
     const model = parse.model as FlowModel;

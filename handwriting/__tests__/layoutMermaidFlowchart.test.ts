@@ -2,6 +2,7 @@ import {
   boxCrossings,
   countCrossings,
   layered,
+  pxProfile,
   validateLayout,
   type Dir,
   type LayoutGraph,
@@ -46,9 +47,10 @@ for (const direction of ["TB", "BT", "LR", "RL"] as const) {
       const nx = (a.y - b.y) / span,
         ny = (b.x - a.x) / span;
       const normalDistance = Math.abs((route.label!.x - a.x) * nx + (route.label!.y - a.y) * ny);
-      const extent = (Math.abs(nx) * label!.width + Math.abs(ny) * label!.height) / 2;
-      expect(normalDistance - extent).toBeGreaterThanOrEqual(3.99);
-      expect(normalDistance - extent).toBeLessThanOrEqual(18.01);
+      const patch = pxProfile.builder.labelPatch;
+      const textExtent = (Math.abs(nx) * (label!.width - patch.x) + Math.abs(ny) * (label!.height - patch.y)) / 2;
+      expect(normalDistance - textExtent).toBeGreaterThan(1);
+      expect(normalDistance - textExtent).toBeLessThan(8);
     }
   });
 }

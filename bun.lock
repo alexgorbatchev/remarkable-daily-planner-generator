@@ -18,6 +18,7 @@
       "devDependencies": {
         "@mermaid-js/diagram-flowchart": "13.0.0-beta.5",
         "@mermaid-js/diagram-sankey": "13.0.0-beta.4",
+        "@mermaid-js/diagram-sequence": "13.0.0-beta.5",
         "@mermaid-js/diagram-xychart": "13.0.0-beta.4",
         "@types/bun": "latest",
         "oxfmt": "latest",

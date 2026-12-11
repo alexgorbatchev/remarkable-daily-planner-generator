@@ -9,6 +9,44 @@ test("renders a local sequence diagram with SVG text and concrete paint", () => 
   expect(svg.includes("var(--")).toBe(false);
 });
 
+test("puts both directions of sequence message just above their shafts and preserves specified spacing", () => {
+  const source = "sequenceDiagram\n Crew->>Lab: Deliver samples\n Lab-->>Crew: Confirm<br/>receipt";
+  const render = (frontmatter: string) => {
+    const doc = new DOMParser().parseFromString(renderMermaidSvg(frontmatter + source), "image/svg+xml");
+    const messages = Array.from(doc.getElementsByClassName("messageText"));
+    const shafts = Array.from(doc.getElementsByTagName("line")).filter((line) =>
+      line.getAttribute("class")!.startsWith("messageLine"),
+    );
+    const gaps = messages.map((message, i) => {
+      const lastLine = Array.from(message.getElementsByTagName("tspan")).at(-1) ?? message;
+      return Number(shafts[i]!.getAttribute("y1")) - Number(lastLine.getAttribute("y"));
+    });
+    return { gaps, shafts: shafts.map(String), boxes: Array.from(doc.getElementsByTagName("rect"), String) };
+  };
+  const sketch = render("");
+  const explicit = render("---\nconfig:\n  sequence:\n    boxMargin: 10\n---\n");
+  expect(sketch.shafts).toEqual(explicit.shafts);
+  expect(sketch.boxes).toEqual(explicit.boxes);
+  expect(sketch.gaps).toHaveLength(2);
+  for (const [i, gap] of sketch.gaps.entries()) {
+    expect(gap).toBeGreaterThanOrEqual(3);
+    expect(gap).toBeLessThanOrEqual(6);
+    expect(explicit.gaps[i]!).toBeGreaterThan(gap + 3);
+  }
+});
+
+test("preserves the room around a sequence number and a self-loop", () => {
+  const source = "sequenceDiagram\n autonumber\n A->>B: Deliver\n A->>A: Check";
+  const messageY = (boxMargin: string) => {
+    const frontmatter = `---\nconfig:\n  sequence:\n    messageAlign: left\n${boxMargin}---\n`;
+    const doc = new DOMParser().parseFromString(renderMermaidSvg(frontmatter + source), "image/svg+xml");
+    return Array.from(doc.getElementsByClassName("messageText"), (message) => Number(message.getAttribute("y")));
+  };
+  const sketch = messageY("");
+  expect(sketch).toHaveLength(2);
+  expect(sketch).toEqual(messageY("    boxMargin: 10\n"));
+});
+
 test("preserves Mermaid's source location for malformed diagrams", () => {
   expect(() => renderMermaidSvg("flowchart LR\n A[")).toThrow(/line 2, column 3/i);
 });

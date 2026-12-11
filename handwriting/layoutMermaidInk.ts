@@ -162,6 +162,8 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
       Number(paint["stroke-opacity"]) === 0 || Number(paint["stroke-width"]) === 0
         ? undefined
         : penFor(paint.stroke, paint, document);
+    const isBranchLabel = diagramType === "flowchart" && /\bedgeLabel\b/.test(classes);
+    if (isBranchLabel && tag === "rect") return;
     if (tag === "text") {
       if ((!fill && !stroke) || /\bsankey-label-bg\b/.test(classes)) return;
       const textLines = sketchMermaidText(
@@ -175,7 +177,7 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
         ...line,
         points: line.points.map((p) => ({ ...p, ...applyToPoint(matrix, p) })),
       }));
-      if (textLines.length && (isSankey || /\b(slice|bar-plot-\d+|line-plot-\d+)\b/.test(classes))) {
+      if (textLines.length && (isBranchLabel || isSankey || /\b(slice|bar-plot-\d+|line-plot-\d+)\b/.test(classes))) {
         const b = inkBounds(textLines);
         lines = clearInkRectangle(lines, {
           left: b.left - 2,
@@ -205,7 +207,6 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
         bottom: Math.max(a[1], b[1]),
       });
     }
-    if (diagramType === "flowchart" && tag === "rect" && /\bedgeLabel\b/.test(classes)) return;
     const plot = /\b(bar|line)-plot-(\d+)\b/.exec(classes);
     const isPie = /\bmermaid-pie\b/.test(classes) && /\b(pieCircle|legend)\b/.test(classes);
     const isSwatch = tag === "rect" && /\blegend\b/.test(classes);

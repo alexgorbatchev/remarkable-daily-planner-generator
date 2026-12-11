@@ -98,14 +98,68 @@ test("does not draw white or transparent paper as strokes", () => {
   );
 });
 
-test("writes flowchart branch labels beside their arrow without drawing a tag around the word", () => {
+test("a label beside the shaft leaves continuous ink even where its SVG backing overlaps", () => {
   const svg =
     '<svg viewBox="0 0 200 100" aria-roledescription="flowchart">' +
-    '<path d="M20 20L80 80" stroke="black" fill="none"/><g class="edgeLabel">';
-  const render = (backdrop: string) =>
-    layoutMermaidInk(svg + backdrop + '<text x="80" y="30" font-size="16">Yes</text></g></svg>', 0, 0, 200).lines;
-  expect(render('<rect x="76" y="10" width="48" height="26" rx="6" fill="white" stroke="black"/>')).toEqual(render(""));
+    '<path d="M20 40H180" stroke="blue" fill="none"/><g class="edgeLabel">';
+  const render = (backdrop: string, baseline: number) =>
+    layoutMermaidInk(svg + backdrop + `<text x="80" y="${baseline}" font-size="16">Yes</text></g></svg>`, 0, 0, 200)
+      .lines;
+  const backdrop = '<rect x="72" y="15" width="48" height="36" rx="6" fill="white" stroke="black"/>';
+  const beside = render(backdrop, 33);
+  expect(beside).toEqual(render("", 33));
+  expect(beside.filter((line) => line.color.name === "BLUE")).toHaveLength(1);
+  const [before, after] = render(backdrop, 46).filter((line) => line.color.name === "BLUE");
+  // An unavoidable inline label clears only the handwriting, leaving ink under the backing on either side.
+  expect(before!.points.at(-1)!.x).toBeGreaterThan(72);
+  expect(after!.points[0]!.x).toBeLessThan(120);
+  expect(after!.points[0]!.x).toBeGreaterThan(before!.points.at(-1)!.x);
 });
+
+test.each([
+  ["TD", 1],
+  ["BT", 1],
+  ["TD", 1.6],
+  ["BT", 1.6],
+] as const)(
+  "parallel arrows sharing both nodes keep their labels close outside each continuous shaft in %s at %fx",
+  (direction, scale) => {
+    // Distinct authored inks identify each shaft and its lettering in the native page.
+    const svg = renderMermaidSvg(`flowchart ${direction}
+    A[Intake] -->|Read| B[File]
+    A -->|Save| B
+    linkStyle 0 stroke:blue,color:green
+    linkStyle 1 stroke:red,color:purple`);
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement!;
+    const width = Number(root.getAttribute("viewBox")!.split(" ")[2]);
+    const { lines } = layoutMermaidInk(svg, 0, 0, width * scale);
+    for (const [shaftPen, labelPen, side] of [
+      ["BLUE", "GREEN", -1],
+      ["RED", "MAGENTA", 1],
+    ] as const) {
+      const shafts = lines.filter(
+        ({ color, points }) => color.name === shaftPen && Math.abs(points[0]!.y - points.at(-1)!.y) > 20,
+      );
+      expect(shafts).toHaveLength(1);
+      const shaft = shafts[0]!.points;
+      const segments = shaft.slice(1).map((b, i) => ({ a: shaft[i]!, b }));
+      const letters = lines.filter(({ color }) => color.name === labelPen).flatMap(({ points }) => points);
+      expect(letters.length).toBeGreaterThan(0);
+      const gaps = letters.map(({ x, y }) => {
+        const segment = segments.find(({ a, b }) => y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y) && a.y !== b.y)!;
+        const { a, b } = segment;
+        const shaftX = a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
+        return side * (x - shaftX);
+      });
+      const nearest = Math.min(...gaps);
+      const ys = letters.map(({ y }) => y);
+      expect(nearest).toBeGreaterThan(scale);
+      // Within ten SVG units at notebook scale and one letter's height at compact sizes.
+      const maxGap = Math.min(16, Math.max(...ys) - Math.min(...ys));
+      expect(nearest).toBeLessThanOrEqual(maxGap);
+    }
+  },
+);
 
 test("the native page shows a heavier bar perimeter and a distinct data line over the hatch", () => {
   const chart = diagram(

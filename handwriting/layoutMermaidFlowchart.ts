@@ -1,5 +1,6 @@
 import {
   layered,
+  pxProfile,
   type LayoutEngine,
   type LayoutGraph,
   type LayoutModel,
@@ -8,14 +9,15 @@ import {
   type RoutePoint,
 } from "@mermaid-js/core/layout";
 import { streamWriter } from "@mermaid-js/core/svg";
+import { DEFAULT_CURVE, routePath } from "@mermaid-js/shared/svg/route";
 import { pointsOnPath } from "points-on-path";
 import { SeededRng } from "./SeededRng.ts";
 
 // A stroke can meet a box only if their projections overlap on both page axes
 // and on the perpendicular to the stroke. Boxes are centred in Mermaid's model.
-function touchesBox(a: Point, b: Point, box: LayoutModelNode): boolean {
-  const rx = box.width / 2 + 4;
-  const ry = box.height / 2 + 4;
+function touchesBox(a: Point, b: Point, box: LayoutModelNode, margin = 4): boolean {
+  const rx = box.width / 2 + margin;
+  const ry = box.height / 2 + margin;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   return (
@@ -133,13 +135,16 @@ function decisionBranches(graph: LayoutGraph, model: LayoutModel) {
   return { edges, fractions };
 }
 
-function pathTouchesBox(points: readonly Point[], box: LayoutModelNode): boolean {
-  return points.some((p, i) => i > 0 && touchesBox(points[i - 1]!, p, box));
+function pathTouchesBox(points: readonly Point[], box: LayoutModelNode, margin = 4): boolean {
+  return points.some((p, i) => i > 0 && touchesBox(points[i - 1]!, p, box, margin));
 }
 
-function labelAnchor(path: readonly Point[]): { x: number; y: number; nx: number; ny: number } | undefined {
+function labelAnchor(
+  path: readonly Point[],
+  fraction: number,
+): { x: number; y: number; nx: number; ny: number } | undefined {
   const lengths = path.slice(1).map((p, i) => Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y));
-  let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
+  let remaining = lengths.reduce((sum, length) => sum + length, 0) * fraction;
   for (const [i, length] of lengths.entries()) {
     if (length > 0 && remaining <= length) {
       const a = path[i]!;
@@ -153,43 +158,99 @@ function labelAnchor(path: readonly Point[]): { x: number; y: number; nx: number
   return undefined;
 }
 
+// At the height of the label, find the nearest neighbouring vertical shaft.
+// This also pairs arrows in separate columns that share neither endpoint.
+function outsideSide(at: Point, paths: ReadonlyMap<string, readonly Point[]>, id: string, fallback: number) {
+  let nearest = Infinity;
+  let side = fallback;
+  for (const [otherId, points] of paths) {
+    if (otherId === id) continue;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!,
+        b = points[i]!;
+      const dy = b.y - a.y;
+      if (!dy || Math.abs(dy) < Math.abs(b.x - a.x)) continue;
+      const t = (at.y - a.y) / dy;
+      if (t < 0 || t > 1) continue;
+      const dx = at.x - (a.x + t * (b.x - a.x));
+      if (dx && Math.abs(dx) < nearest) {
+        nearest = Math.abs(dx);
+        side = Math.sign(dx);
+      }
+    }
+  }
+  return side;
+}
+
 function placeLabel(
   model: LayoutModel,
   id: string,
   labels: Map<string, LayoutModelNode>,
   paths: ReadonlyMap<string, readonly Point[]>,
   path: readonly Point[],
+  clearance: number,
 ): Point | undefined {
-  const anchor = labelAnchor(path);
-  if (!anchor) return undefined;
-  const { x, y, nx, ny } = anchor;
-  const current = labels.get(id)!;
-  const { width, height } = current;
-  const signed = (current.x - x) * nx + (current.y - y) * ny;
-  const radius = (Math.abs(nx) * width + Math.abs(ny) * height) / 2;
-  const side = signed < 0 ? -1 : 1;
-  const candidates: Point[] = [];
-  if (Math.abs(signed) >= radius + 4 && Math.abs(signed) <= radius + 18)
-    candidates.push({ x: current.x, y: current.y });
-  for (const sign of [side, -side]) {
-    const offset = (radius + 8) * sign;
-    candidates.push({ x: x + nx * offset, y: y + ny * offset });
+  const label = labels.get(id)!;
+  const patch = pxProfile.builder.labelPatch;
+  const width = Math.max(1, label.width - patch.x);
+  const height = Math.max(1, label.height - patch.y);
+  const start = path[0]!,
+    end = path.at(-1)!;
+  const anchors = [0.5, 0.63, 0.37, 0.75, 0.25].map((fraction) => labelAnchor(path, fraction));
+  // Try other positions along the same side before crossing over a shaft.
+  for (const preference of [1, -1]) {
+    for (const anchor of anchors) {
+      if (!anchor) continue;
+      const { nx, ny } = anchor;
+      const side =
+        Math.abs(ny) >= Math.abs(nx)
+          ? -Math.sign(ny)
+          : Math.sign(nx) * outsideSide(anchor, paths, id, Math.sign(end.x - start.x) || 1);
+      const radius = (Math.abs(nx) * width + Math.abs(ny) * height) / 2;
+      const offset = (radius + clearance) * side * preference;
+      const box = { x: anchor.x + nx * offset, y: anchor.y + ny * offset, width, height };
+      // A short word can use the margin. A long caption should not double the drawing width.
+      const overhang = Math.max(
+        width / 2 - box.x,
+        box.x + width / 2 - model.width,
+        height / 2 - box.y,
+        box.y + height / 2 - model.height,
+      );
+      if (overhang > label.height * 2) continue;
+      if ([...model.nodes.values()].some((node) => overlaps(box, node))) continue;
+      if ([...labels].some(([otherId, other]) => otherId !== id && overlaps(box, other))) continue;
+      if (pathTouchesBox(path, box, 1)) continue;
+      if ([...paths].some(([otherId, other]) => otherId !== id && pathTouchesBox(other, box))) continue;
+      return { x: box.x, y: box.y };
+    }
   }
-  // A wide decision can crowd the halfway point. Slide the label along the stroke.
-  if (path.length > 2) {
-    const shift = (Math.abs(ny) * width + Math.abs(nx) * height) / 2;
-    for (const point of candidates.slice(-2)) candidates.push({ x: point.x + ny * shift, y: point.y - nx * shift });
+  return undefined;
+}
+
+// Keep the full label in the viewBox when it uses the outside of an edge column.
+function fitLabels(model: LayoutModel, labels: Map<string, LayoutModelNode>) {
+  let left = 0,
+    top = 0,
+    right = model.width,
+    bottom = model.height;
+  for (const { x, y, width, height } of labels.values()) {
+    left = Math.min(left, x - width / 2);
+    right = Math.max(right, x + width / 2);
+    top = Math.min(top, y - height / 2);
+    bottom = Math.max(bottom, y + height / 2);
   }
-  return candidates.find((point) => {
-    const box = { ...point, width, height };
-    if (box.x < width / 2 || model.width - box.x < width / 2 || box.y < height / 2 || model.height - box.y < height / 2)
-      return false;
-    for (const node of model.nodes.values()) if (overlaps(box, node)) return false;
-    for (const [otherId, label] of labels) if (otherId !== id && overlaps(box, label)) return false;
-    if (pathTouchesBox(path, box)) return false;
-    for (const [otherId, other] of paths) if (otherId !== id && pathTouchesBox(other, box)) return false;
-    return true;
-  });
+  model.width = right - left;
+  model.height = bottom - top;
+  if (!left && !top) return;
+  const points = new Set<Point>(model.nodes.values());
+  for (const route of model.edges.values()) {
+    for (const p of route.points) points.add(p);
+    for (const p of [route.label, route.startLabel, route.endLabel]) if (p) points.add(p);
+  }
+  for (const point of points) {
+    point.x -= left;
+    point.y -= top;
+  }
 }
 
 export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
@@ -201,6 +262,15 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
   for (const edge of graph.edges) {
     const at = model.edges.get(edge.id)?.label;
     if (edge.label && at) labels.set(edge.id, { ...at, ...edge.label });
+  }
+  const unplaced = new Set(labels.keys());
+  function positionLabel(id: string, path: readonly Point[], clearance: number): boolean {
+    const point = placeLabel(model, id, labels, paths, path, clearance);
+    if (!point) return false;
+    model.edges.get(id)!.label = point;
+    Object.assign(labels.get(id)!, point);
+    unplaced.delete(id);
+    return true;
   }
   for (const edge of edges) {
     const route = model.edges.get(edge.id);
@@ -246,15 +316,26 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
       )
     )
       continue;
-    if (edge.label && route.label) {
-      const label = placeLabel(model, edge.id, labels, paths, path);
-      if (!label) continue;
-      route.label = label;
-      labels.set(edge.id, { ...label, ...edge.label });
-    }
+    if (unplaced.has(edge.id) && !positionLabel(edge.id, path, 3)) continue;
     paths.set(edge.id, path);
     route.points = path;
     route.curve = "linear";
   }
+  // Parallel arrows and detours keep their routed shafts. Position their words
+  // against the rounded paths that will actually be drawn.
+  for (const id of unplaced) {
+    const route = model.edges.get(id)!;
+    if (route.points.length < 2) continue;
+    const { d } = routePath(streamWriter(), route.points, route.curve ?? DEFAULT_CURVE, 0, 0, route.radius);
+    const points = pointsOnPath(d, 0.12)[0];
+    if (points)
+      paths.set(
+        id,
+        points.map(([x, y]) => ({ x, y })),
+      );
+  }
+  // A sketched return around a rounded corner can drift a little farther than a direct stroke.
+  for (const id of unplaced) positionLabel(id, paths.get(id)!, 5);
+  fitLabels(model, labels);
   return model;
 };
