@@ -59,6 +59,19 @@ test("keeps the measured route when obstacles, a loop, or overlapping parallel e
   expect(boxCrossings(input, result)).toEqual(boxCrossings(input, baseline));
 });
 
+test("a decision can fan out around an intervening action while its centre branch stays straight", () => {
+  const input = graph(["A-B", "A-C", "B-D", "A-D"]);
+  input.nodes[0]!.shape = "diam";
+  const baseline = layered(input);
+  const result = layoutMermaidFlowchart(input);
+  expect(result.edges.get("A-D")).toEqual(baseline.edges.get("A-D"));
+  const centre = result.nodes.get("A")!.x;
+  expect(result.edges.get("A-C")!.points.every((p) => p.x === centre)).toBe(true);
+  const open = result.edges.get("A-B")!;
+  expect(open.points.length).toBeGreaterThan(2);
+  expect(open.points[0]!.x).toBeLessThan(centre);
+});
+
 test("keeps group boundary routes and a label with no clear place beside the arrow", () => {
   const nested = graph(["A-B", "B-C"]);
   nested.nodes[0]!.parent = "Team";

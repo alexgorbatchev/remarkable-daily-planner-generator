@@ -23,19 +23,24 @@ function group(document: Document, name: string, id: string) {
 
 function edge(document: Document, id: string) {
   const paths = group(document, "edge", id).getElementsByTagName("path");
-  const [shaft, marker] = Array.from(paths, (path) => pointsOnPath(path.getAttribute("d")!, 0.2)[0]!);
+  const [shaft, marker] = Array.from(paths, (path) => pointsOnPath(path.getAttribute("d")!, 0.2, 0.01)[0]!);
   assert(shaft && marker);
   return { shaft, marker };
 }
 
-function nodeBox(document: Document, id: string) {
+function nodeCentre(document: Document, id: string): Point {
   const node = group(document, "node", id);
   const [x, y] = node
     .getAttribute("transform")!
     .match(/-?[\d.]+/g)!
     .map(Number);
   assert(x !== undefined && y !== undefined);
-  const rect = node.getElementsByTagName("rect")[0]!;
+  return [x, y];
+}
+
+function nodeBox(document: Document, id: string) {
+  const [x, y] = nodeCentre(document, id);
+  const rect = group(document, "node", id).getElementsByTagName("rect")[0]!;
   return { x, y, width: Number(rect.getAttribute("width")), height: Number(rect.getAttribute("height")) };
 }
 
@@ -46,36 +51,92 @@ function deviation([x, y]: Point, a: Point, b: Point) {
   return Math.abs(dx * (y - a[1]) - dy * (x - a[0])) / Math.hypot(dx, dy);
 }
 
-test("both labeled decision branches lead directly to their targets with aligned arrowheads", () => {
-  const document = render(DECISION);
-  for (const [target, label] of Object.entries({ C: "Yes", D: "No" })) {
-    const id = `L_B_${target}_0`;
-    const { shaft, marker } = edge(document, id);
+// Sample each drawn segment at one-unit intervals so a long flat section cannot
+// jump over a label between two sampled points.
+function labelClearance(shaft: Point[], document: Document, id: string) {
+  const rect = group(document, "edgeLabel", id).getElementsByTagName("rect")[0]!;
+  const x = Number(rect.getAttribute("x"));
+  const y = Number(rect.getAttribute("y"));
+  const right = x + Number(rect.getAttribute("width"));
+  const bottom = y + Number(rect.getAttribute("height"));
+  let closest = Infinity;
+  for (const [i, [x1, y1]] of shaft.slice(1).entries()) {
+    const [x0, y0] = shaft[i]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+    for (let k = 0; k <= steps; k++) {
+      const px = x0 + ((x1 - x0) * k) / steps;
+      const py = y0 + ((y1 - y0) * k) / steps;
+      closest = Math.min(closest, Math.hypot(Math.max(0, x - px, px - right), Math.max(0, y - py, py - bottom)));
+    }
+  }
+  return closest;
+}
+
+for (const direction of ["TD", "BT", "LR", "RL"]) {
+  test(`decision branches sweep from their facing side to each action in ${direction}`, () => {
+    const document = render(DECISION.replace("flowchart TD", `flowchart ${direction}`));
+    const [cx, cy] = nodeCentre(document, "B");
+    const vertices = group(document, "node", "B")
+      .getElementsByTagName("polygon")[0]!
+      .getAttribute("points")!
+      .trim()
+      .split(/\s+/)
+      .map((p) => p.split(",").map(Number));
+    const rx = Math.max(...vertices.map((p) => p[0]!));
+    const ry = Math.max(...vertices.map((p) => p[1]!));
+    for (const [target, label] of Object.entries({ C: "Yes", D: "No" })) {
+      const id = `L_B_${target}_0`;
+      const { shaft, marker } = edge(document, id);
+      const start = shaft[0]!;
+      const end = shaft.at(-1)!;
+      const box = nodeBox(document, target);
+      const mx = cx + (Math.sign(box.x - cx) * rx) / 2;
+      const my = cy + (Math.sign(box.y - cy) * ry) / 2;
+      expect(Math.hypot(start[0] - mx, start[1] - my)).toBeLessThan(Math.min(rx, ry) * 0.15);
+      expect(Math.max(...shaft.map((point) => deviation(point, start, end)))).toBeGreaterThan(4);
+      // Consecutive tangents along the sampled ink turn gradually through the bend.
+      const headings = shaft.slice(1).map(([x, y], i) => Math.atan2(y - shaft[i]![1], x - shaft[i]![0]));
+      for (let i = 1; i < headings.length; i++) {
+        expect(Math.cos(headings[i]! - headings[i - 1]!)).toBeGreaterThan(Math.cos(Math.PI / 4));
+      }
+      const [tip, left, right] = marker;
+      assert(tip && left && right);
+      const base: Point = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
+      expect(Math.hypot(base[0] - end[0], base[1] - end[1])).toBeLessThan(1.5);
+      const previous = shaft.at(-2)!;
+      expect(deviation(tip, previous, end)).toBeLessThan(1.5);
+      expect(Math.hypot(tip[0] - previous[0], tip[1] - previous[1])).toBeGreaterThan(
+        Math.hypot(base[0] - previous[0], base[1] - previous[1]),
+      );
+      expect(Math.max(Math.abs(tip[0] - box.x) - box.width / 2, Math.abs(tip[1] - box.y) - box.height / 2)).toBeCloseTo(
+        0,
+        0,
+      );
+      expect(group(document, "edgeLabel", id).textContent).toBe(label);
+      const clearance = labelClearance(shaft, document, id);
+      expect(clearance).toBeGreaterThan(1.5);
+      expect(clearance).toBeLessThan(26);
+    }
+  });
+}
+
+test("four outcomes have visibly separate curved arrows on each side of the decision", () => {
+  const document = render(
+    "flowchart TD\n A{Which route?} --> B[North]\n A --> C[East]\n A --> D[South]\n A --> E[West]",
+  );
+  const [centre] = nodeCentre(document, "A");
+  const starts = ["B", "C", "D", "E"].map((target) => {
+    const { shaft } = edge(document, `L_A_${target}_0`);
     const start = shaft[0]!;
-    const end = shaft.at(-1)!;
-    const [tip, left, right] = marker;
-    assert(tip && left && right);
-    const base: Point = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
-    const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
-    expect(Math.abs(end[0] - start[0])).toBeGreaterThan(length / 3);
-    expect(end[1] - start[1]).toBeGreaterThan(length / 3);
-    expect(Math.max(...shaft.map((point) => deviation(point, start, end)))).toBeLessThan(length * 0.06);
-    expect(deviation(base, start, end)).toBeLessThan(1.5);
-    expect(deviation(tip, start, end)).toBeLessThan(1.5);
-    expect(Math.hypot(tip[0] - start[0], tip[1] - start[1])).toBeGreaterThan(length);
-    const box = nodeBox(document, target);
-    expect(Math.abs(tip[0] - box.x)).toBeLessThan(box.width / 2);
-    expect(tip[1]).toBeCloseTo(box.y - box.height / 2, 0);
-    const caption = group(document, "edgeLabel", id);
-    expect(caption.textContent).toBe(label);
-    const rect = caption.getElementsByTagName("rect")[0]!;
-    const width = Number(rect.getAttribute("width"));
-    const height = Number(rect.getAttribute("height"));
-    const centre: Point = [Number(rect.getAttribute("x")) + width / 2, Number(rect.getAttribute("y")) + height / 2];
-    const radius = (width * Math.abs(end[1] - start[1]) + height * Math.abs(end[0] - start[0])) / (2 * length);
-    const clearance = deviation(centre, start, end) - radius;
-    expect(clearance).toBeGreaterThan(2);
-    expect(clearance).toBeLessThan(height);
+    expect(Math.max(...shaft.map((point) => deviation(point, start, shaft.at(-1)!)))).toBeGreaterThan(4);
+    expect(Math.sign(start[0] - centre)).toBe(Math.sign(nodeCentre(document, target)[0] - centre));
+    return start;
+  });
+  for (const side of [-1, 1]) {
+    const pair = starts.filter(([x]) => Math.sign(x - centre) === side);
+    expect(pair).toHaveLength(2);
+    const [a, b] = pair;
+    expect(Math.hypot(a![0] - b![0], a![1] - b![1])).toBeGreaterThan(6);
   }
 });
 
@@ -96,6 +157,8 @@ test("the long branch passes beside the intervening node", () => {
 test("preserves a rounded route explicitly requested by the author", () => {
   const document = render(`${DECISION}\n  linkStyle default interpolate rounded`);
   const { shaft } = edge(document, "L_B_C_0");
+  const notebook = edge(render(DECISION), "L_B_C_0");
+  expect(shaft).not.toEqual(notebook.shaft);
   const excursion = Math.max(...shaft.map((point) => deviation(point, shaft[0]!, shaft.at(-1)!)));
   expect(excursion).toBeGreaterThan(15);
 });

@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@mermaid-js/core": "13.0.0-beta.5",
+    "@mermaid-js/shared": "13.0.0-beta.2",
     "@resvg/resvg-js": "2.6.2",
     "@xmldom/xmldom": "0.9.12",
     "hachure-fill": "0.5.2",

@@ -150,12 +150,15 @@ test("draws weighted Sankey ribbons through the space between nodes", () => {
   expect(lines.some((line) => line.color.name === "BLUE")).toBe(true);
 });
 
-test("both native decision branches start on the hand-drawn diamond", () => {
+test("both decision branches remain continuous curved pen strokes attached to the diamond after serialization", () => {
   const svg = renderMermaidSvg(`flowchart TD
     A[Arrive] --> B{Gate open?}
     B -->|Yes| C[Start survey]
     B -->|No| D[Call ranger]`);
-  const { lines } = layoutMermaidInk(svg, 0, 0, 1120);
+  const page = layoutMermaidInk(svg, 0, 0, 1120);
+  const lines = readBlocks(serializeLayeredRm([{ name: "Diagram", lines: page.lines }])).flatMap((block) =>
+    block.kind === "sceneLineItem" && block.item.value ? [block.item.value] : [],
+  );
   const borders = lines
     .filter((line) => line.color.name === "BLUE")
     .flatMap(({ points }) => points.slice(1).map((b, i) => ({ a: points[i]!, b })));
@@ -163,10 +166,17 @@ test("both native decision branches start on the hand-drawn diamond", () => {
     const branches = lines.filter((line) => {
       const start = line.points[0]!;
       const end = line.points.at(-1)!;
-      return line.color.name === "BLACK" && (end.x - start.x) * direction > 75 && end.y - start.y > 75;
+      return line.color.name === "BLACK" && (end.x - start.x) * direction > 45 && end.y - start.y > 75;
     });
     expect(branches).toHaveLength(1);
-    const start = branches[0]!.points[0]!;
+    const points = branches[0]!.points;
+    const start = points[0]!;
+    const end = points.at(-1)!;
+    const width = end.x - start.x;
+    const height = end.y - start.y;
+    const length = Math.hypot(width, height);
+    const bow = Math.max(...points.map((p) => Math.abs(width * (p.y - start.y) - height * (p.x - start.x)) / length));
+    expect(bow).toBeGreaterThan(6);
     const distance = Math.min(
       ...borders.map(({ a, b }) => {
         const dx = b.x - a.x;
