@@ -25,5 +25,8 @@
     "oxlint": "latest",
     "ts-unused": "latest",
     "typescript": "^5.9.0"
+  },
+  "patchedDependencies": {
+    "@mermaid-js/diagram-xychart@13.0.0-beta.4": "patches/@mermaid-js%2Fdiagram-xychart@13.0.0-beta.4.patch"
   }
 }
