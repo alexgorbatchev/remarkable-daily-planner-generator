@@ -183,6 +183,7 @@ function joinPenEdge(line: Line, start: Point2D, end: Point2D): Stroke2D {
 function sketchOutline(
   contour: Stroke2D,
   hasCurves: boolean,
+  routedShaft: boolean,
   paint: IMermaidGeometryPaint,
   rng: SeededRng,
 ): { outer: Line[]; inner?: Line } {
@@ -225,13 +226,19 @@ function sketchOutline(
         sketchLine(points[i]!, p, paint.style, rng, { overshootPx: isNode ? 3.8 : 0, bowScale: isNode ? 1.6 : 0.95 }),
       );
   } else {
-    // Give long straight runs their own controls so a spline cannot cut across a tight corner.
+    // Keep the controls close at corners and let each long pen run bow between its anchors.
     const controls = [points[0]!];
     for (const [i, end] of points.slice(1).entries()) {
       const start = points[i]!;
-      const steps = Math.max(1, Math.ceil(distance(start, end) / 12));
+      const dx = end[0] - start[0];
+      const dy = end[1] - start[1];
+      const length = Math.hypot(dx, dy);
+      const steps = Math.max(1, Math.ceil(length / 12));
+      const bow = routedShaft && !paint.dashed && length > 55 ? Math.min(7, (length - 55) * 0.035) / length : 0;
       for (let j = 1; j <= steps; j++) {
-        controls.push([start[0] + (j / steps) * (end[0] - start[0]), start[1] + (j / steps) * (end[1] - start[1])]);
+        const t = j / steps;
+        const drift = bow * Math.sin(Math.PI * t) ** 2;
+        controls.push([start[0] + t * dx + dy * drift, start[1] + t * dy - dx * drift]);
       }
     }
     lines = paint.dashed
@@ -306,10 +313,10 @@ export function sketchMermaidGeometry(
       boundaries.push(points);
       if (paint.outline !== false) {
         // Keep a sampled flowchart shaft in one pen stroke, including its two anchors.
-        const hasCurves =
-          /[acqst]/i.test(path) ||
-          (paint.flowchartJoints !== undefined && element.localName === "path" && !marker && points.length > 2);
-        const outline = sketchOutline(points, hasCurves, paint, rng);
+        const routedShaft =
+          paint.flowchartJoints !== undefined && element.localName === "path" && !marker && points.length > 2;
+        const hasCurves = /[acqst]/i.test(path) || routedShaft;
+        const outline = sketchOutline(points, hasCurves, routedShaft, paint, rng);
         lines.push(...outline.outer);
         innerOutline = outline.inner;
       }

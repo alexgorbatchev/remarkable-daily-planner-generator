@@ -84,6 +84,21 @@ test.each([false, true])("joins an arrow to a dashed card with doubleOutline=%s"
   }
 });
 
+test("bows the long leg of the coffee lot return arrow in one pen stroke", async () => {
+  const scene = await Bun.file(new URL("../../examples/coffee-lot.diagram.json", import.meta.url)).text();
+  const { lines } = layoutNotebookDiagram(scene, 0, 0, 756);
+  const shafts = lines.filter(({ points }) => points[0]!.x > 590 && points.at(-1)!.x < 230);
+  expect(shafts).toHaveLength(1);
+  const { points } = shafts[0]!;
+  const [start, middle, end] = [510, 415, 320].map((x) =>
+    points.reduce((a, b) => (Math.abs(a.x - x) < Math.abs(b.x - x) ? a : b)),
+  );
+  const proportion = (middle!.x - start!.x) / (end!.x - start!.x);
+  const straightY = start!.y + proportion * (end!.y - start!.y);
+  expect(middle!.y - straightY).toBeGreaterThan(3);
+  expect(middle!.y - straightY).toBeLessThan(9);
+});
+
 test("reports the node or group that cannot hold its supplied label", () => {
   const node = { id: "A", name: "Supercalifragilistic", x: 10, y: 10, width: 42, height: 60 };
   expect(() => draw({ nodes: [node] })).toThrow('node "A" needs more width for "Supercalifragilistic"');
