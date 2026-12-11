@@ -3,7 +3,9 @@ import { expect, test } from "bun:test";
 import { tableMeasurer } from "@mermaid-js/core/text";
 import { DOMParser } from "@xmldom/xmldom";
 import type { Line } from "rmscene-ts";
+import { renderArchitecturalText } from "../renderArchitecturalText.ts";
 import { sketchMermaidText } from "../sketchMermaidText.ts";
+import { createHandStyle } from "../strokePhysics.ts";
 
 function sketch(xml: string, anchor = "start", baseline = "alphabetic", fontSize = 20) {
   const element = new DOMParser().parseFromString(xml, "image/svg+xml").documentElement;
@@ -11,16 +13,29 @@ function sketch(xml: string, anchor = "start", baseline = "alphabetic", fontSize
   return sketchMermaidText(element, fontSize, anchor, baseline, 42);
 }
 
-test("handwrites distinct ascenders, short letters and descenders in a mixed-case label", () => {
-  const baseline = 40;
-  const short = bounds(sketch('<text y="40">a</text>'));
-  const tall = bounds(sketch('<text y="40">b</text>'));
-  const descending = bounds(sketch('<text y="40">g</text>'));
-  expect(short.top - tall.top).toBeGreaterThan(3);
-  expect(descending.bottom - baseline).toBeGreaterThan(3);
-  expect(short.bottom - baseline).toBeLessThan(2);
-  const phrase = sketch('<text y="40">Jump quickly</text>');
-  expect(phrase).toEqual(sketch('<text y="40">Jump quickly</text>'));
+function note(text: string, fontSize = 20) {
+  return renderArchitecturalText(text, 0, 0, Infinity, createHandStyle({ capHeight: fontSize * 0.76 }), { seed: 42 })
+    .lines;
+}
+
+function penTrace(lines: readonly Line[]) {
+  const { left, right, top, bottom } = bounds(lines);
+  return lines.map((line) =>
+    line.points.map((p) => [
+      Math.round((1000 * (p.x - left)) / (right - left)),
+      Math.round((1000 * (p.y - top)) / (bottom - top)),
+      p.width,
+      p.pressure,
+    ]),
+  );
+}
+
+test("keeps the note's strokes, word spacing and pen weight in a mixed-case decision label", () => {
+  const text = "Gate open?";
+  const label = sketch(`<text x="48" y="75">${text}</text>`, "middle");
+  const expected = penTrace(note(text));
+  expect(label).toHaveLength(expected.length);
+  expect(penTrace(label)).toEqual(expected);
 });
 
 test("gives the decimal point visible pen weight and clearance at the chart's 14 px tick size", () => {
@@ -29,8 +44,7 @@ test("gives the decimal point visible pen weight and clearance at the chart's 14
   const five = tick[3]!;
   expect(bounds([dot]).bottom - bounds([dot]).top).toBeLessThan(3);
   expect(bounds([dot]).right).toBeLessThan(bounds([five]).left - 0.3);
-  // The native scene preview assigns ballpoint an ink width of 0.07 per point-width unit.
-  expect((dot.points.reduce((sum, p) => sum + p.width, 0) / dot.points.length) * 0.07).toBeGreaterThan(1.15);
+  expect(dot.points.map((p) => p.width)).toEqual(note("1.5", 14)[2]!.points.map((p) => p.width));
 });
 
 function bounds(lines: readonly Line[]) {
@@ -91,11 +105,14 @@ test("preserves superscript offsets, styled advances and blank spans", () => {
   expect(sketch("<text>&#x200b;</text>")).toHaveLength(0);
 });
 
-test("retains font outlines for a label outside the architectural alphabet", () => {
-  const lines = sketch('<text x="12" y="40">≈</text>');
-  const box = bounds(lines);
-  expect(lines.length).toBeGreaterThan(0);
-  expect(box.left).toBeGreaterThan(10);
+test("uses handwriting beside a symbol outside the note alphabet", () => {
+  const prefix = sketch('<text x="12" y="40">Count</text>');
+  const lines = sketch('<text x="12" y="40">Count ≈</text>');
+  expect(lines.slice(0, prefix.length)).toEqual(prefix);
+  const symbol = lines.slice(prefix.length);
+  expect(symbol.length).toBeGreaterThan(0);
+  const box = bounds(symbol);
+  expect(box.left).toBeGreaterThan(bounds(prefix).right);
   expect(box.right - box.left).toBeGreaterThan(4);
   expect(box.bottom - box.top).toBeGreaterThan(2);
   expect(lines.every((line) => line.tool.name === "BALLPOINT_2")).toBe(true);

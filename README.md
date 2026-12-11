@@ -298,7 +298,7 @@ flowchart LR
 - [ ] Bring the field notebook
 ````
 
-Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with handwritten labels and loosely traced outlines. In open space, each branch leaves near the middle of the facing side of a decision diamond and follows its own sweep toward the next box. Labels sit beside the arrows. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. A bar and a line can share the black pen. A second line series gets a different color so you can follow it through a crossing. You can also set a color explicitly in Mermaid, for example to mark a status. The diagram fits the writing width, and the next entry starts below it.
+Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with loosely traced outlines. Box labels, branch labels, and chart text use the same small-cap handwriting as the surrounding notes. In open space, each branch leaves near the middle of the facing side of a decision diamond and follows its own sweep toward the next box. Labels sit beside the arrows. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. A bar and a line can share the black pen. A second line series gets a different color so you can follow it through a crossing. You can also set a color explicitly in Mermaid, for example to mark a status. The diagram fits the writing width, and the next entry starts below it.
 
 Edit the Mermaid source and generate a fresh page to change a diagram as a group. The renderer works offline. Words outside the handwriting alphabet use local font outlines, and image nodes produce an error.
 
