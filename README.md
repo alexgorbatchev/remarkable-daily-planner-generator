@@ -264,86 +264,13 @@ All writing areas use the same `writing` settings and share 5mm grid cells by de
 
 ## Write a native handwriting page
 
-Save the content as `notes.md`. Use one paragraph or list item per source line. Long entries wrap automatically, and blank lines add space.
-
-```markdown
-# Thursday
-## Morning
-09:30 Design review
-- Bring the revised drawings
-- [ ] Confirm the delivery date
-- [x] Send the agenda
-```
-
-With Bun and just installed, run `bun install --frozen-lockfile` once. Then generate the page.
+Install [InkScene from GitHub](https://github.com/alexgorbatchev/inkscene#installation) to render Markdown and diagrams as editable reMarkable ink. With `inkscene` on your `PATH`, generate an ink page from a Markdown note or a positioned diagram.
 
 ```sh
 just ink-page notes.md notes.rm
 ```
 
-The command writes one local reMarkable v6 ink page with editable strokes and room above the title for the planner header. Black is the default pen color for text, shapes, and diagrams. Choose a fresh output path for each render. If an entry exceeds the page or contains a character the handwriting alphabet cannot draw, the command reports the source line. The result is the ink component of a notebook page.
-
-### Mermaid diagrams
-
-Place a fenced Mermaid block wherever the diagram should appear. For example, this page puts a flowchart between its heading and the next task.
-
-````markdown
-# Field visit
-
-```mermaid
-flowchart LR
-  A[Pack kit] --> B[Visit site] --> C[Log notes]
-  class B double-outline
-```
-
-- [ ] Bring the field notebook
-````
-
-Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with loosely traced outlines. Box labels, branch labels, and chart text use the same small-cap handwriting as the surrounding notes. In open space, each branch leaves near the middle of the facing side of a decision diamond and follows its own sweep toward the next box. Labels sit close to the ink, above horizontal arrows and on the outer sides of paired vertical arrows. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. A bar and a line can share the black pen. A second line series gets a different color so you can follow it through a crossing. You can also set a color explicitly in Mermaid, for example to mark a status. The diagram fits the writing width, and the next entry starts below it.
-
-Edit the Mermaid source and generate a fresh page to change a diagram as a group. The renderer works offline. Words outside the handwriting alphabet use local font outlines, and image nodes produce an error.
-
-Flowchart boxes use a single outline by default. Apply the `double-outline` class to a box or decision diamond to draw a second line just inside its border.
-
-### Positioned diagrams
-
-Use a `.diagram.json` file when the positions of cards, groups, and arrow routes carry meaning. The [coffee lot example](examples/coffee-lot.diagram.json) includes two groups, a decision, and a return route. Render it directly as an editable notebook page.
-
-```sh
-just ink-page examples/coffee-lot.diagram.json coffee-lot.rm
-```
-
-To include the same figure in a note, put a Markdown image link on its own line. The path is relative to the note. Use angle brackets around a path containing spaces. The next paragraph starts below the figure.
-
-```markdown
-# Supply chain
-![Coffee lot handoff](examples/coffee-lot.diagram.json)
-Review the route.
-```
-
-A two-card diagram needs only positions, names, and a connection.
-
-```json
-{
-  "nodes": [
-    { "name": "Receive", "x": 12, "y": 12 },
-    { "name": "Inspect", "x": 240, "y": 12, "doubleOutline": true }
-  ],
-  "arrows": [{ "from": "Receive", "to": "Inspect" }]
-}
-```
-
-Coordinates start at the canvas's upper left. Cards default to 160 units wide, with height based on their text rows. The canvas grows to include the diagram. Set `width` and `height` to reserve space or reproduce an existing layout.
-
-| Element | Authoring options |
-| --- | --- |
-| `nodes` | Set `x`, `y`, and `name`. Add an `id` for references independent of the display name, a `tag` above the name, and a `lines` array below. Use `"kind": "decision"` for a diamond, `"dashed": true` for a dashed outer outline, or `"doubleOutline": true` to add a solid inner outline. |
-| `zones` | Give a group frame an `x`, `y`, `width`, `height`, and `label`. An optional `detail` sits below the frame's label. Place its cards in the same canvas coordinates. |
-| `headings` | Place a free-standing `text` heading at `x`, `y`, optionally with one line of `detail`. |
-| `arrows` | Set `from` and `to` to each node’s `id`, or its `name` when it has no separate ID. Supply an ordered `via` array of `[x, y]` waypoints to steer a route, or an open SVG `path` in canvas coordinates for exact ports and curves. `dashed` and `twoWay` control the shaft and heads. |
-| Arrow labels | Set `label` for automatic placement, or set `labelAt` to a canvas point and `labelAlign` to `start`, `middle`, or `end`. |
-
-For layouts generated in TypeScript, `layoutNotebookDiagram(scene, left, top, width)` accepts a typed `NotebookDiagramSource` object and returns native strokes and their drawing height. The handwriting package exports both. The same object can be saved as JSON for use in Markdown.
+See the InkScene guide for [Mermaid blocks](https://github.com/alexgorbatchev/inkscene#mermaid-diagrams) and [positioned diagrams](https://github.com/alexgorbatchev/inkscene#positioned-diagrams).
 
 ## Building
 
