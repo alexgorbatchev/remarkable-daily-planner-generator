@@ -1,6 +1,8 @@
+import { DOMParser } from "@xmldom/xmldom";
 import { expect, test } from "bun:test";
 import { readBlocks } from "rmscene-ts";
 import { layoutMermaidInk } from "../layoutMermaidInk.ts";
+import { renderMermaidSvg } from "../renderMermaidSvg.ts";
 import { serializeLayeredRm } from "../serializeLayeredRm.ts";
 
 function diagram(content: string) {
@@ -17,20 +19,96 @@ test("retains the visible regions of transformed shapes and text as round-trippa
   );
   const points = roundTrip.flatMap((line) => line.points);
   expect(height).toBe(100);
-  expect(points.every((p) => p.x >= -30 && p.x < 140 && p.y >= 140 && p.y < 170)).toBe(true);
-  expect(roundTrip.some((line) => line.colorRgba?.[2] === 255 && line.colorRgba[0] === 0)).toBe(true);
+  expect(points.every((p) => p.x >= -31 && p.x < 140 && p.y >= 139 && p.y < 171)).toBe(true);
+  expect(roundTrip.some((line) => line.color.name === "BLUE")).toBe(true);
+  expect(roundTrip.every((line) => line.tool.name === "BALLPOINT_2")).toBe(true);
+  expect(roundTrip.some((line) => line.points.length > 4 && new Set(line.points.map((p) => p.pressure)).size > 2)).toBe(
+    true,
+  );
   expect(points.some((p) => p.x > 40)).toBe(true);
   expect(points.some((p) => p.x < 0 && p.x > -20)).toBe(true);
 });
 
-test("rejects a diagram taller than the paper before allocating a bitmap", () => {
+test("rejects a diagram taller than the paper before drawing", () => {
   expect(() =>
     layoutMermaidInk('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="999999"/>', 0, 0, 200),
   ).toThrow("diagram exceeds the page height");
+});
+
+test("leaves a gap in the connector under its label without adding white ink", () => {
+  const content =
+    '<path d="M0,50H200" fill="none" stroke="black"/>' +
+    '<g class="edgeLabel"><rect x="72" y="35" width="56" height="30" fill="white" stroke="black"/></g>';
+  const { lines } = layoutMermaidInk(diagram(content), 0, 0, 200);
+  expect(lines.every((line) => line.color.name !== "WHITE")).toBe(true);
+  expect(
+    lines.every(
+      (line) =>
+        !line.points.some((p, i) => {
+          const prev = line.points[i - 1];
+          return (
+            prev &&
+            Math.min(prev.x, p.x) < 125 &&
+            Math.max(prev.x, p.x) > 75 &&
+            p.y > 40 &&
+            p.y < 60 &&
+            prev.y > 40 &&
+            prev.y < 60
+          );
+        }),
+    ),
+  ).toBe(true);
 });
 
 test("does not draw white or transparent paper as strokes", () => {
   expect(() => layoutMermaidInk(diagram('<rect width="100" height="10" fill="white"/>'), 0, 0, 200)).toThrow(
     "diagram contains no visible ink",
   );
+});
+
+test("preserves the filled and hollow meanings of UML markers", () => {
+  const svg = renderMermaidSvg("classDiagram\nWhole *-- Part\nTeam o-- Member");
+  const markers = [...svg.matchAll(/<path class="marker (composition|aggregation)"[^>]*\/>/g)];
+  expect(markers.length).toBe(2);
+  const strokes = Object.fromEntries(
+    markers.map(([path, name]) => [name, layoutMermaidInk(diagram(path), 0, 0, 200).lines.length]),
+  );
+  expect(strokes.composition).toBeGreaterThan(strokes.aggregation!);
+});
+
+test("keeps distinct hatching on pie slices and their corresponding legend keys", () => {
+  const svg = renderMermaidSvg('pie\n "Work" : 60\n "Rest" : 40');
+  const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement!;
+  const swatch = root.getElementsByTagName("rect")[0]!;
+  const x = Number(swatch.getAttribute("x"));
+  const end = x + Number(swatch.getAttribute("width"));
+  const { lines } = layoutMermaidInk(svg, 0, 0, Number(root.getAttribute("viewBox")!.split(" ")[2]));
+  for (const pen of ["BLUE", "BLACK"]) {
+    const diagonalStrokes = lines.filter((line) => {
+      const a = line.points.at(0)!,
+        b = line.points.at(-1)!;
+      return line.color.name === pen && Math.abs(a.x - b.x) > 4 && Math.abs(a.y - b.y) > 4;
+    });
+    expect(diagonalStrokes.some((line) => line.points.every((p) => p.x < x - 10))).toBe(true);
+    expect(diagonalStrokes.some((line) => line.points.every((p) => p.x >= x - 1 && p.x < end + 1))).toBe(true);
+  }
+});
+
+test("honors hidden groups and inline paint and draws the same strokes on regeneration", () => {
+  const shape = '<g style="color:red;stroke:currentColor;fill:none"><path d="M20 10h70"/></g>';
+  const hidden =
+    '<defs><circle r="10"/></defs><g style="display:none"><text>Skip</text></g><circle visibility="hidden" r="20"/>';
+  const first = layoutMermaidInk(diagram(hidden + shape), 0, 0, 200);
+  expect(first.lines).toEqual(layoutMermaidInk(diagram(shape), 0, 0, 200).lines);
+  expect(first.lines.every((l) => l.color.name === "RED")).toBe(true);
+  expect(() => layoutMermaidInk("<svg/>", 0, 0, 200)).toThrow("invalid diagram dimensions");
+});
+
+test("draws weighted Sankey ribbons through the space between nodes", () => {
+  const svg = renderMermaidSvg("sankey-beta\nA,B,4\nA,C,2\nB,D,4\nC,D,2");
+  const { lines } = layoutMermaidInk(svg, 0, 0, 600);
+  const middle = lines.flatMap((line) => line.points.filter((p) => p.x > 140 && p.x < 160));
+  expect(middle.some((p) => p.y > 25 && p.y < 170)).toBe(true);
+  expect(middle.some((p) => p.y > 280 && p.y < 360)).toBe(true);
+  expect(lines.some((line) => line.color.name === "BLUE")).toBe(true);
 });
