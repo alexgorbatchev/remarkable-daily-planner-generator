@@ -55,6 +55,26 @@ test("flows fenced Mermaid diagrams between handwritten entries", () => {
   expect(points.every((point) => point.x >= -616 && point.x <= 616)).toBe(true);
 });
 
+test.each([
+  ["a dashed flowchart", "flowchart LR\n A[Plan] -.->|Check| B[File]"],
+  ["a bar and line chart", "xychart-beta\n bar [3,5]\n line [2,4]"],
+  ["a weighted ribbon diagram", "sankey-beta\nA,B,2\nA,C,1"],
+])("writes %s using the surrounding note's native pen weight", (_, diagram) => {
+  const text = "Check the file before archiving the notes.";
+  const note = ink(text);
+  const diagramLines = ink([text, "```mermaid", diagram, "```"].join("\n")).slice(note.length);
+  expect(diagramLines.length).toBeGreaterThan(0);
+  const noteWidths = new Set(note.flatMap(({ points }) => points.map((p) => p.width)));
+  const widths = new Set(diagramLines.flatMap(({ points }) => points.map((p) => p.width)));
+  expect([...widths].filter((width) => !noteWidths.has(width))).toEqual([]);
+  expect(new Set(diagramLines.map(({ tool }) => tool.name))).toEqual(new Set(note.map(({ tool }) => tool.name)));
+  const noteScales = note.map(({ thicknessScale }) => thicknessScale);
+  const diagramScales = diagramLines.map(({ thicknessScale }) => thicknessScale);
+  // Both sets of strokes have natural per-stroke variation. Allow for unsampled extremes.
+  expect(Math.min(...diagramScales)).toBeGreaterThanOrEqual(Math.min(...noteScales) * 0.99);
+  expect(Math.max(...diagramScales)).toBeLessThanOrEqual(Math.max(...noteScales) * 1.01);
+});
+
 test("reports the opening source line for malformed or oversized Mermaid blocks", () => {
   expect(() => renderPage("Intro\n```mermaid\nflowchart TD")).toThrow("Line 2: unclosed Mermaid fence");
   expect(() => renderPage("Intro\n~~~mermaid\n  \n~~~")).toThrow("Line 2: empty Mermaid diagram");

@@ -11,12 +11,7 @@ import {
 } from "transformation-matrix";
 import { clearInkRectangle, type IInkBounds } from "./clearInkRectangle.ts";
 import { SeededRng } from "./SeededRng.ts";
-import {
-  applyPenWeight,
-  attachFlowchartJoint,
-  sketchMermaidGeometry,
-  type IFlowchartJoint,
-} from "./sketchMermaidGeometry.ts";
+import { attachFlowchartJoint, sketchMermaidGeometry, type IFlowchartJoint } from "./sketchMermaidGeometry.ts";
 import { sketchMermaidRibbon } from "./sketchMermaidRibbon.ts";
 import { sketchMermaidText } from "./sketchMermaidText.ts";
 import { createHandStyle } from "./strokePhysics.ts";
@@ -45,6 +40,8 @@ const PRESENTATION = [
 ];
 const SERIES_COLORS: readonly PenColorName[] = ["BLACK", "BLUE", "GREEN", "RED"];
 const HATCH_ANGLES = [45, -45, 20, -20, 70, -70, 0];
+// Keep the bar hatching at an angle to both strokes of an overlaid data cross.
+const BAR_HATCH_ANGLES = [-70, 70, -20, 20];
 
 function useInkForBuiltinIcons(root: Element): void {
   // Mermaid's built-in icon pack hardcodes a blue tile with a white glyph in every theme.
@@ -132,6 +129,9 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
   const rng = new SeededRng(6941);
   const pieSlices = new Map<string, number>();
   const diagramType = root.getAttribute("aria-roledescription");
+  const hasLineSeries = Array.from(root.getElementsByTagName("g")).some((group) =>
+    /\bline-plot-\d+\b/.test(group.getAttribute("class") ?? ""),
+  );
   if (diagramType === "architecture" || diagramType === "treeView") useInkForBuiltinIcons(root);
   const flowchartJoints = new Map<Point, IFlowchartJoint>();
   const isSankey = diagramType === "sankey";
@@ -226,13 +226,11 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
     }
     if (!color || color === "WHITE") return;
     const isLinePlot = plot?.[1] === "line";
-    const strokeWidth = Number.parseFloat(paint["stroke-width"] ?? "1");
-    const thickness = isLinePlot ? 2.5 : Math.max(1.65, Math.min(strokeWidth, 4));
-    const style = createHandStyle({ color, thickness });
+    const hatchAngles = plot?.[1] === "bar" && hasLineSeries ? BAR_HATCH_ANGLES : HATCH_ANGLES;
+    const style = createHandStyle({ color });
     if (isSankey && tag === "path" && /\blink\b/.test(classes)) {
-      lines.push(
-        ...sketchMermaidRibbon(element, project, strokeWidth, createHandStyle({ color }), rng).map(applyPenWeight),
-      );
+      const ribbonWidth = Number.parseFloat(paint["stroke-width"] ?? "1");
+      lines.push(...sketchMermaidRibbon(element, project, ribbonWidth, style, rng));
       return;
     }
     lines.push(
@@ -254,7 +252,7 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
           measured: Boolean(plot) || (diagramType === "xychart" && /\b(?:bottom|left|right|top)-axis\b/.test(classes)),
           hatch: isDataFill || isSolidMark,
           hatchGap: isSolidMark ? 1.3 : undefined,
-          hatchAngle: HATCH_ANGLES[hatchIndex % HATCH_ANGLES.length],
+          hatchAngle: hatchAngles[hatchIndex % hatchAngles.length],
           pointMarks: isLinePlot,
           dashed: Boolean(paint["stroke-dasharray"] && paint["stroke-dasharray"] !== "none"),
         },

@@ -90,7 +90,7 @@ export function sketchDashedCurve(
       current.push(pt);
       if (accumulated >= target) {
         if (current.length >= 2) {
-          out.push(createLine(style, pointsToRm(current, rng, 1.0, 0.4, 0.8), style.thickness * 0.92));
+          out.push(createLine(style, pointsToRm(current, rng, 1.0, 0.4, 0.8), style.thickness));
         }
         current = [pt];
         accumulated = 0;
@@ -107,7 +107,7 @@ export function sketchDashedCurve(
     }
   }
   if (isDrawing && current.length >= 2) {
-    out.push(createLine(style, pointsToRm(current, rng, 1.0, 0.4, 0.8), style.thickness * 0.92));
+    out.push(createLine(style, pointsToRm(current, rng, 1.0, 0.4, 0.8), style.thickness));
   }
   return out;
 }

@@ -30,17 +30,6 @@ export function attachFlowchartJoint(line: Line, joint: IFlowchartJoint): Line {
   return { ...line, points };
 }
 
-export function applyPenWeight(line: Line): Line {
-  // Native ink stores the nib width at each sample, including the taper as the pen lifts.
-  return {
-    ...line,
-    points: line.points.map((p) => ({
-      ...p,
-      width: Math.round(p.width * line.thicknessScale * 2.4 * (0.55 + 0.45 * (p.pressure / 180))),
-    })),
-  };
-}
-
 export interface IMermaidGeometryPaint {
   readonly style: IHandStyle;
   readonly outline?: boolean;
@@ -144,7 +133,7 @@ function sketchHatching(contours: readonly Stroke2D[], paint: IMermaidGeometryPa
     const samples = catmullRomSample([start, end], Math.max(4, Math.ceil(length / 12)));
     const bow = Math.min(2.8, length * 0.014, gap * 0.2);
     const points = pointsToRm(samples, rng, bow, bow * 0.48, 0);
-    const weight = gap > 3 ? rng.uniform(0.6, 0.77) : 0.83;
+    const weight = gap > 3 ? rng.uniform(0.95, 1.05) : 1;
     lines.push(createLine(paint.style, points, paint.style.thickness * weight));
   }
   return lines;
@@ -230,14 +219,13 @@ function sketchOutline(contour: Stroke2D, hasCurves: boolean, paint: IMermaidGeo
       ? sketchDashedCurve(controls, paint.style, rng, 13, 8)
       : [sketchCurve(controls, paint.style, rng, 2, isNode ? 3.2 : 1.8)];
   }
-  // Pick up a short section of one edge on a second, lighter pass.
+  // Pick up a short section of one edge on a second pass.
   if (isNode && Math.max(width, height) >= 80) {
     const edge = rng.choice(lines).points;
     const begin = Math.floor(edge.length * rng.uniform(0.08, 0.45));
     const count = Math.max(3, Math.round(edge.length * rng.uniform(0.22, 0.37)));
     const controls = edge.slice(begin, begin + count).map(({ x, y }): Point2D => [x, y]);
-    const correction = sketchCurve(controls, paint.style, rng, 2, 2.7);
-    lines.push({ ...correction, thicknessScale: paint.style.thickness * 0.7 });
+    lines.push(sketchCurve(controls, paint.style, rng, 2, 2.7));
   }
   return lines;
 }
@@ -274,7 +262,7 @@ function sketchBoxShadow(edges: Line[], style: IHandStyle, rng: SeededRng): Line
         ],
         4,
       );
-      marks.push(createLine(style, pointsToRm(samples, rng, 0.65, 0.2, 0), style.thickness * 0.76));
+      marks.push(createLine(style, pointsToRm(samples, rng, 0.65, 0.2, 0), style.thickness));
     }
   }
   return marks;
@@ -304,9 +292,7 @@ export function sketchMermaidGeometry(
     const angle = Math.atan2(tip[1] - base[1], tip[0] - base[0]);
     // Flowchart shafts stop at the original filled triangle's base. Join them to the new open tip.
     const shaft = marker === "marker" ? sketchLine(base, tip, paint.style, rng, { bowScale: 0.15 }) : [];
-    const ink = [...shaft, ...sketchArrowhead(tip, angle, paint.style, rng, Math.max(7, distance(wing, tip)))].map(
-      applyPenWeight,
-    );
+    const ink = [...shaft, ...sketchArrowhead(tip, angle, paint.style, rng, Math.max(7, distance(wing, tip)))];
     // Clipping the tip against an opaque box may replace the last sample. The first survives.
     for (const line of ink) paint.flowchartJoints?.set(line.points[0]!, { port: tip, end: "tip" });
     return ink;
@@ -340,7 +326,7 @@ export function sketchMermaidGeometry(
     }
     if (paint.pointMarks) lines.push(...points.flatMap((p) => sketchPointMark(p, paint.style, rng)));
   }
-  const ink = (paint.hatch ? [...sketchHatching(boundaries, paint, rng), ...lines] : lines).map(applyPenWeight);
+  const ink = paint.hatch ? [...sketchHatching(boundaries, paint, rng), ...lines] : lines;
   const contour = contours[0];
   const first = ink[0]?.points[0];
   if (paint.flowchartJoints && contour?.length && first) {

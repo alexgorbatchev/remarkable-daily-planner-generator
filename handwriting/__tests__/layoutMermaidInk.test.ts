@@ -162,10 +162,11 @@ test.each([
   },
 );
 
-test("the native page shows a heavier bar perimeter and a distinct data line over the hatch", () => {
+test("the rendered chart uses the lettering's pen weight for hatching, bar borders, data lines and markers", () => {
   const chart = diagram(
     '<g class="bar-plot-0"><rect x="20" y="15" width="110" height="70" fill="blue"/></g>' +
-      '<g class="line-plot-1"><path d="M25 65L115 30" stroke="black" fill="none"/></g>',
+      '<g class="line-plot-1"><path d="M25 65L115 30" stroke="black" fill="none"/></g>' +
+      '<text x="135" y="60" fill="red">Notes</text>',
   );
   const { lines } = layoutMermaidInk(chart, 0, 0, 200);
   const tree = readTree(serializeLayeredRm([{ name: "Chart", lines }]));
@@ -173,11 +174,37 @@ test("the native page shows a heavier bar perimeter and a distinct data line ove
   const strokes = Array.from(page.getElementsByTagName("polyline"));
   const widths = (pen: string) =>
     strokes.filter((p) => p.getAttribute("stroke") === pen).map((p) => Number(p.getAttribute("stroke-width")));
-  const blue = widths("#0000ff");
-  const hatch = blue.slice(0, -1);
-  const meanHatchWidth = hatch.reduce((sum, w) => sum + w, 0) / hatch.length;
-  expect(blue.at(-1)!).toBeGreaterThan(meanHatchWidth * 1.25);
-  expect(widths("#000000")[0]!).toBeGreaterThan(meanHatchWidth * 1.6);
+  const lettering = widths("#ff0000");
+  expect(lettering.length).toBeGreaterThan(0);
+  for (const marks of [widths("#0000ff"), widths("#000000")]) {
+    expect(marks.length).toBeGreaterThan(1);
+    expect(Math.min(...marks)).toBeGreaterThanOrEqual(Math.min(...lettering));
+    expect(Math.max(...marks)).toBeLessThanOrEqual(Math.max(...lettering));
+  }
+});
+
+test("bar hatching crosses both arms of overlaid data markers at distinguishable angles", () => {
+  // Different inks let us measure the marks independently where the line crosses the bar.
+  const chart = diagram(
+    '<g class="bar-plot-0"><rect x="18" y="8" width="162" height="83" fill="black"/></g>' +
+      '<g class="line-plot-1"><path d="M36 56L92 38L152 61" stroke="blue" fill="none"/></g>',
+  );
+  const strokes = layoutMermaidInk(chart, 0, 0, 200).lines.map(({ color, points }) => {
+    const dx = points.at(-1)!.x - points[0]!.x;
+    const dy = points.at(-1)!.y - points[0]!.y;
+    return { color: color.name, length: Math.hypot(dx, dy), angle: Math.atan(dy / dx) };
+  });
+  const hatches = strokes.filter((s) => s.color === "BLACK" && s.length > 30);
+  const arms = strokes.filter((s) => s.color === "BLUE" && s.length < 24);
+  expect(hatches.length).toBeGreaterThan(3);
+  const hatchAngle = hatches.reduce((sum, s) => sum + s.angle, 0) / hatches.length;
+  for (const direction of [-1, 1]) {
+    const family = arms.filter((s) => Math.sign(s.angle) === direction);
+    expect(family).toHaveLength(3);
+    const armAngle = family.reduce((sum, s) => sum + s.angle, 0) / family.length;
+    const crossingAngle = Math.acos(Math.abs(Math.cos(armAngle - hatchAngle)));
+    expect((crossingAngle * 180) / Math.PI).toBeGreaterThan(12);
+  }
 });
 
 test("preserves the filled and hollow meanings of UML markers", () => {

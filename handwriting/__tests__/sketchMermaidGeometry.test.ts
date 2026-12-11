@@ -118,7 +118,6 @@ describe("Mermaid geometry", () => {
     const box = draw('<rect x="5" width="180" height="65"/>');
     expect(box).toHaveLength(5);
     const retrace = box.at(-1)!;
-    expect(retrace.thicknessScale).toBeLessThan(box[0]!.thicknessScale);
     const span = Math.hypot(
       retrace.points[0]!.x - retrace.points.at(-1)!.x,
       retrace.points[0]!.y - retrace.points.at(-1)!.y,
@@ -157,14 +156,13 @@ describe("Mermaid geometry", () => {
     const outline = draw(box);
     const shadow = draw(box, { boxShadow: true }).slice(outline.length);
     expect(shadow.length).toBeGreaterThanOrEqual(5);
-    for (const { points, thicknessScale } of shadow) {
+    for (const { points } of shadow) {
       const first = points[0]!;
       const last = points.at(-1)!;
       expect(first.x).toBeGreaterThan(125);
       expect(first.y).toBeGreaterThan(73);
       expect(last.x - first.x).toBeGreaterThan(3);
       expect(last.y - first.y).toBeGreaterThan(3);
-      expect(thicknessScale).toBeLessThan(outline[0]!.thicknessScale);
       const misses = outline.slice(1, 3).flatMap((edge) =>
         edge.points.slice(1).map((b, i) => {
           const a = edge.points[i]!;
