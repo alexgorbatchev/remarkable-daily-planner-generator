@@ -262,6 +262,27 @@ Both navigation rows use `left`, `center`, or `right` alignment. `quick_jump_sho
 
 All writing areas use the same `writing` settings and share 5mm grid cells by default. Set `pattern` to `"grid"`, `"lines"`, or `"none"`; `spacing` controls square cell size or horizontal line spacing. Set `style`, `color`, and `thickness` to change the strokes. Each Day section can override the defaults with, for example, `writing: (..WRITING, pattern: "grid", spacing: 7mm)`. Standup inherits Notes defaults; use `writing: (..WRITING, pattern: "lines")` inside `STANDUP` for horizontal lines, or `writing: (..daily_notes.writing, spacing: 6mm)` for an independent grid size. `lines_count` controls each Day section's height in rows; checkbox settings remain per section.
 
+## Write a native handwriting page
+
+Save the content as `notes.md`. Use one paragraph or list item per source line. Long entries wrap automatically, and blank lines add space.
+
+```markdown
+# Thursday
+## Morning
+09:30 Design review
+- Bring the revised drawings
+- [ ] Confirm the delivery date
+- [x] Send the agenda
+```
+
+With Bun and just installed, run `bun install --frozen-lockfile` once. Then generate the page.
+
+```sh
+just ink-page notes.md notes.rm
+```
+
+The command writes one local reMarkable v6 ink page with editable strokes and room above the title for the planner header. Choose a fresh output path for each render. If an entry exceeds the page or contains a character the handwriting alphabet cannot draw, the command reports the source line. The result is the ink component of a notebook page.
+
 ## Building
 
 Install [Typst](https://typst.app/open-source/#download) and [just](https://just.systems/). Run `just` to list commands. The recipes forward arguments to the Bash scripts in `scripts/`.

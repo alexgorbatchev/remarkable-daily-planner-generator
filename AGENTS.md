@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-10-07 13:47
+last_modified: 2026-12-10 16:36
 status: current
 ---
 
@@ -11,6 +11,7 @@ This repository generates linked PDF planners with Typst and Bash.
 ## Commands
 
 - List tasks: `just`
+- For a handwritten page, write [the supported Markdown](README.md#write-a-native-handwriting-page) and run `just ink-page notes.md notes.rm`. Use the handwriting primitives for custom positioning and diagrams.
 - Native planner migrations: `just migrate --help`; setup: `just migration-setup`; checks: `just migration-test`. Cloud preparation, publication, and resumption require remarkable CLI 1.2+; see [scripts/AGENTS.md](scripts/AGENTS.md).
 - Build and open on macOS: `just build 2026 --open`
 - Include standups: `just build 2026 --standup --open`

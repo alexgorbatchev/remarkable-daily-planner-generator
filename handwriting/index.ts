@@ -1,5 +1,6 @@
 export { DEFAULT_HAND_STYLE, GLYPHS, KERNING_PAIRS, PAPER_PRO_HIGHLIGHT_RGBA, TAU } from "./constants.ts";
 export { measureTextWidth, renderArchitecturalText } from "./renderArchitecturalText.ts";
+export { renderPage, renderPageLines } from "./renderPage.ts";
 export { SeededRng } from "./SeededRng.ts";
 export { mergeLayerIntoRm, serializeLayeredRm } from "./serializeLayeredRm.ts";
 export {

@@ -10,6 +10,10 @@ build *args:
 
 alias run := build
 
+# Create a native handwriting page from Markdown, e.g. just ink-page notes.md notes.rm.
+ink-page source output:
+    @bun handwriting/writeInkPage.ts "$1" "$2"
+
 # Prepare, publish, and resume native planner migrations.
 migrate *args:
     uv run --python .venv/bin/python python scripts/migrate.py migration "$@"
