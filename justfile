@@ -11,8 +11,8 @@ build *args:
 alias run := build
 
 # Create a native handwriting page from Markdown or a standalone .diagram.json file.
-ink-page source output:
-    @inkscene "$1" "$2"
+ink-page source output *options:
+    @inkscene "$@"
 
 # Prepare, publish, and resume native planner migrations.
 migrate *args:
