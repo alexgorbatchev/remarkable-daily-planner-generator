@@ -334,7 +334,8 @@ export function sketchMermaidGeometry(
       paint.flowchartJoints.set(first, { port: contour[0]!, end: "start" });
     } else if (element.localName === "polygon" || element.localName === "rect") {
       // Mermaid draws the connectors first. Use the actual outline, excluding shadows and retraces.
-      const sideCount = /[acqst]/i.test(path) || paint.hatch ? 1 : contour.length - 1;
+      // Each dash is a separate stroke, even along a straight side.
+      const sideCount = paint.dashed ? lines.length : /[acqst]/i.test(path) || paint.hatch ? 1 : contour.length - 1;
       const sides = lines.slice(0, sideCount).map((line) => line.points.map((p): Point2D => [p.x, p.y]));
       for (const joint of paint.flowchartJoints.values()) {
         if (distance(joint.port, slideAlongEdge(joint.port, 0, [contour])) > 0.1) continue;

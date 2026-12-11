@@ -1,4 +1,6 @@
 export { DEFAULT_HAND_STYLE, GLYPHS, KERNING_PAIRS, PAPER_PRO_HIGHLIGHT_RGBA, TAU } from "./constants.ts";
+export { layoutNotebookDiagram } from "./layoutNotebookDiagram.ts";
+export type { NotebookDiagramSource } from "./parseNotebookDiagram.ts";
 export { measureTextWidth, renderArchitecturalText } from "./renderArchitecturalText.ts";
 export { renderPage, renderPageLines } from "./renderPage.ts";
 export { SeededRng } from "./SeededRng.ts";
@@ -27,6 +29,7 @@ export type {
   ILayerSpec,
   ILineSketchOptions,
   IMergeLayerOptions,
+  IRenderPageOptions,
   IRenderTextOptions,
   IRenderTextResult,
   Point2D,

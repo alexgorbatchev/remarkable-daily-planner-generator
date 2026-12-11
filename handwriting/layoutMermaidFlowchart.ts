@@ -168,7 +168,7 @@ function pathTouchesBox(points: readonly Point[], box: LayoutModelNode, margin =
   return points.some((p, i) => i > 0 && touchesBox(points[i - 1]!, p, box, margin));
 }
 
-function labelAnchor(
+export function labelAnchor(
   path: readonly Point[],
   fraction: number,
 ): { x: number; y: number; nx: number; ny: number } | undefined {

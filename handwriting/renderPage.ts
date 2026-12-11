@@ -1,12 +1,14 @@
 import type { Line } from "rmscene-ts";
 import { GLYPHS } from "./constants.ts";
 import { layoutMermaidInk } from "./layoutMermaidInk.ts";
+import { layoutNotebookDiagram } from "./layoutNotebookDiagram.ts";
 import { renderArchitecturalText } from "./renderArchitecturalText.ts";
 import { renderMermaidSvg } from "./renderMermaidSvg.ts";
 import { SeededRng } from "./SeededRng.ts";
 import { serializeLayeredRm } from "./serializeLayeredRm.ts";
 import { markCheckbox } from "./sketchPrimitives.ts";
 import { createHandStyle } from "./strokePhysics.ts";
+import type { IRenderPageOptions } from "./types.ts";
 
 // Native scene coordinates on a 1404 × 1872 planner page. Leave the navigation header clear.
 const LEFT = -616;
@@ -16,11 +18,21 @@ const BODY = createHandStyle({ capHeight: 22 });
 const TITLE = createHandStyle({ capHeight: 31 });
 const HEADING = createHandStyle({ capHeight: 25 });
 
-export function renderPageLines(source: string): Line[] {
+export function renderPageLines(source: string, options: IRenderPageOptions = {}): Line[] {
   const lines: Line[] = [];
   const rng = new SeededRng(42);
   let y = TOP;
 
+  function placeDiagram(ink: ReturnType<typeof layoutNotebookDiagram>, location = "") {
+    if (y + ink.height > 1840) throw new Error(`${location}diagram exceeds the page height`);
+    for (const line of ink.lines) lines.push(line);
+    y += ink.height + BODY.capHeight;
+  }
+
+  if (options.format === "diagram") {
+    placeDiagram(layoutNotebookDiagram(source, LEFT, y, RIGHT - LEFT));
+    return lines;
+  }
   const rows = source.split(/\r\n?|\n/);
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index]!.trim().replace(/\s+/gu, " ");
@@ -47,9 +59,26 @@ export function renderPageLines(source: string): Line[] {
           cause: error,
         });
       }
-      if (y + ink.height > 1840) throw new Error(`Line ${openingLine}: diagram exceeds the page height`);
-      for (const line of ink.lines) lines.push(line);
-      y += ink.height + BODY.capHeight;
+      placeDiagram(ink, `Line ${openingLine}: `);
+      continue;
+    }
+
+    const embed = /^!\[(?:[^\]\\]|\\.)*\]\((?:<([^<>]+\.diagram\.json)>|([^\s<>]+\.diagram\.json))\)$/i.exec(
+      rows[index]!.trim(),
+    );
+    if (embed) {
+      const destination = embed[1] ?? embed[2]!;
+      try {
+        const path = decodeURIComponent(destination);
+        if (/^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(path)) throw new Error("expected a relative diagram path");
+        if (!options.loadDiagram) throw new Error("supply loadDiagram to resolve diagram links");
+        placeDiagram(layoutNotebookDiagram(options.loadDiagram(path), LEFT, y, RIGHT - LEFT));
+      } catch (error) {
+        throw new Error(
+          `Line ${index + 1}: ${destination}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
+      }
       continue;
     }
 
@@ -89,6 +118,6 @@ export function renderPageLines(source: string): Line[] {
   return lines;
 }
 
-export function renderPage(source: string): Uint8Array {
-  return serializeLayeredRm([{ name: "Planner", lines: renderPageLines(source) }]);
+export function renderPage(source: string, options?: IRenderPageOptions): Uint8Array {
+  return serializeLayeredRm([{ name: "Planner", lines: renderPageLines(source, options) }]);
 }

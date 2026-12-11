@@ -10,7 +10,7 @@ build *args:
 
 alias run := build
 
-# Create a native handwriting page from Markdown, e.g. just ink-page notes.md notes.rm.
+# Create a native handwriting page from Markdown or a standalone .diagram.json file.
 ink-page source output:
     @bun handwriting/writeInkPage.ts "$1" "$2"
 

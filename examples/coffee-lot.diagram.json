@@ -1,0 +1,25 @@
+{
+  "width": 756,
+  "height": 402,
+  "headings": [
+    { "x": 20, "y": 6, "text": "Coffee lot handoff", "detail": "From the grower to the roasting room" }
+  ],
+  "zones": [
+    { "x": 16, "y": 82, "width": 230, "height": 306, "label": "Origin", "detail": "Farm and harvest records" },
+    { "x": 329, "y": 82, "width": 411, "height": 306, "label": "Roastery", "detail": "Sample evaluation" }
+  ],
+  "nodes": [
+    { "id": "lot", "x": 42, "y": 134, "width": 178, "height": 68, "tag": "Intake", "name": "Lot record", "lines": ["Farm + harvest date"] },
+    { "id": "sample", "x": 354, "y": 134, "width": 155, "height": 68, "name": "Sample roast", "lines": ["Cup and score"] },
+    { "id": "taste", "x": 556, "y": 121, "width": 155, "height": 94, "kind": "decision", "name": "On profile?" },
+    { "id": "release", "x": 556, "y": 290, "width": 155, "height": 66, "name": "Release lot", "lines": ["Book roast date"] },
+    { "id": "revise", "x": 42, "y": 290, "width": 178, "height": 66, "name": "Fresh sample", "lines": ["Update the record"], "dashed": true }
+  ],
+  "arrows": [
+    { "from": "lot", "to": "sample", "label": "Send" },
+    { "from": "sample", "to": "taste" },
+    { "from": "taste", "to": "release", "label": "Yes", "labelAt": [679, 249], "labelAlign": "start" },
+    { "from": "taste", "to": "revise", "via": [[547, 245], [284, 245], [284, 323]], "label": "Request a new sample", "labelAt": [420, 238] },
+    { "from": "revise", "to": "lot", "dashed": true }
+  ]
+}

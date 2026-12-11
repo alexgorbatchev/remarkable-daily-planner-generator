@@ -302,6 +302,46 @@ Run the same `just ink-page` command. The planner draws the diagram in editable 
 
 Edit the Mermaid source and generate a fresh page to change a diagram as a group. The renderer works offline. Words outside the handwriting alphabet use local font outlines, and image nodes produce an error.
 
+### Positioned diagrams
+
+Use a `.diagram.json` file when the positions of cards, groups, and arrow routes carry meaning. The [coffee lot example](examples/coffee-lot.diagram.json) includes two groups, a decision, and a return route. Render it directly as an editable notebook page.
+
+```sh
+just ink-page examples/coffee-lot.diagram.json coffee-lot.rm
+```
+
+To include the same figure in a note, put a Markdown image link on its own line. The path is relative to the note. Use angle brackets around a path containing spaces. The next paragraph starts below the figure.
+
+```markdown
+# Supply chain
+![Coffee lot handoff](examples/coffee-lot.diagram.json)
+Review the route.
+```
+
+A two-card diagram needs only positions, names, and a connection.
+
+```json
+{
+  "nodes": [
+    { "name": "Receive", "x": 12, "y": 12 },
+    { "name": "Inspect", "x": 240, "y": 12 }
+  ],
+  "arrows": [{ "from": "Receive", "to": "Inspect" }]
+}
+```
+
+Coordinates start at the canvas's upper left. Cards default to 160 units wide, with height based on their text rows. The canvas grows to include the diagram. Set `width` and `height` to reserve space or reproduce an existing layout.
+
+| Element | Authoring options |
+| --- | --- |
+| `nodes` | Set `x`, `y`, and `name`. Add an `id` for references independent of the display name, a `tag` above the name, and a `lines` array below. Use `"kind": "decision"` for a diamond or `"dashed": true` for a dashed outline. |
+| `zones` | Give a group frame an `x`, `y`, `width`, `height`, and `label`. An optional `detail` sits below the frame's label. Place its cards in the same canvas coordinates. |
+| `headings` | Place a free-standing `text` heading at `x`, `y`, optionally with one line of `detail`. |
+| `arrows` | Set `from` and `to` to each node’s `id`, or its `name` when it has no separate ID. Supply an ordered `via` array of `[x, y]` waypoints to steer a route, or an open SVG `path` in canvas coordinates for exact ports and curves. `dashed` and `twoWay` control the shaft and heads. |
+| Arrow labels | Set `label` for automatic placement, or set `labelAt` to a canvas point and `labelAlign` to `start`, `middle`, or `end`. |
+
+For layouts generated in TypeScript, `layoutNotebookDiagram(scene, left, top, width)` accepts a typed `NotebookDiagramSource` object and returns native strokes and their drawing height. The handwriting package exports both. The same object can be saved as JSON for use in Markdown.
+
 ## Building
 
 Install [Typst](https://typst.app/open-source/#download) and [just](https://just.systems/). Run `just` to list commands. The recipes forward arguments to the Bash scripts in `scripts/`.

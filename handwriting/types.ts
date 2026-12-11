@@ -5,6 +5,11 @@ export type Stroke2D = readonly Point2D[];
 export type CheckboxMarkKind = "filled" | "outline" | "x";
 export type HighlightTone = "green" | "yellow";
 
+export interface IRenderPageOptions {
+  readonly format?: "markdown" | "diagram";
+  readonly loadDiagram?: (path: string) => string;
+}
+
 export interface IGlyphDef {
   readonly advance: number;
   readonly strokes: readonly Stroke2D[];

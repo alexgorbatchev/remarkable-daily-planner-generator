@@ -14,7 +14,8 @@
     "mermaid": "13.0.0-beta.5",
     "points-on-path": "0.2.1",
     "rmscene-ts": "^0.1.2",
-    "transformation-matrix": "3.1.0"
+    "transformation-matrix": "3.1.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@mermaid-js/diagram-flowchart": "13.0.0-beta.5",
