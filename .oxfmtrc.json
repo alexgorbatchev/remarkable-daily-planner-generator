@@ -1,0 +1,7 @@
+{
+  "printWidth": 120,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "ignorePatterns": ["node_modules", ".tmp", ".venv", "build", "preview", "bun.lock"]
+}

@@ -35,21 +35,51 @@ build-all *args:
 preview *args:
     bash scripts/preview.sh "$@"
 
-# Check shell syntax.
+# Check shell syntax and TypeScript lint/format/types/unused.
 lint:
     @for script in scripts/*.sh tests/*.sh; do bash -n "$script" || exit; done
+    just ts-fmt-check
+    just ts-lint
+    just ts-typecheck
+    just ts-unused
 
-# Check navigation and smoke-compile both standup settings without replacing build PDFs.
+# Format TypeScript handwriting library.
+ts-fmt:
+    bun run oxfmt handwriting/ unused.config.ts package.json tsconfig.json .oxlintrc.json .oxfmtrc.json
+
+# Check TypeScript formatting without modifying files.
+ts-fmt-check:
+    bun run oxfmt --check handwriting/ unused.config.ts package.json tsconfig.json .oxlintrc.json .oxfmtrc.json
+
+# Lint TypeScript handwriting library.
+ts-lint:
+    bun run oxlint --deny-warnings handwriting/ unused.config.ts
+
+# Typecheck TypeScript handwriting library.
+ts-typecheck:
+    bun run tsc --noEmit
+
+# Check unused TypeScript exports and properties.
+ts-unused:
+    bun run --bun ts-unused check tsconfig.json
+
+# Run TypeScript handwriting unit tests with coverage.
+ts-test:
+    bun test --coverage handwriting/
+
+# Check navigation, smoke-compile both standup settings, and run TypeScript tests.
 test:
     bash scripts/test-run.sh bash scripts/test.sh
+    just ts-test
 
-# Check shell syntax and compile both planner configurations.
+# Check shell syntax, TypeScript quality gates, and planner builds.
 check: lint test
 
 # Prepare dependencies for local development.
 setup:
     typst --version
     mkdir -p .tmp
+    bun install
     just migration-setup
 
 # Remove ignored, reinstallable outputs and expired scratch files

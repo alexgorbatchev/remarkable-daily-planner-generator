@@ -1,0 +1,18 @@
+{
+  "name": "remarkable-daily-planner-generator",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./handwriting": "./handwriting/index.ts"
+  },
+  "dependencies": {
+    "rmscene-ts": "^0.1.2"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "ts-unused": "latest",
+    "typescript": "^5.9.0"
+  }
+}

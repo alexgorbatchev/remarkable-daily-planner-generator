@@ -3,3 +3,4 @@ index.pdf
 .codegraph/
 .venv/
 __pycache__/
+node_modules/
