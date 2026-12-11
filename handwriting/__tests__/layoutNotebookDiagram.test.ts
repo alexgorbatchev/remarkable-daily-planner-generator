@@ -84,7 +84,7 @@ test.each([false, true])("joins an arrow to a dashed card with doubleOutline=%s"
   }
 });
 
-test("bows the long leg of the coffee lot return arrow in one pen stroke", async () => {
+test("draws the coffee lot return arrow as one bowed stroke with sweeping turns", async () => {
   const scene = await Bun.file(new URL("../../examples/coffee-lot.diagram.json", import.meta.url)).text();
   const { lines } = layoutNotebookDiagram(scene, 0, 0, 756);
   const shafts = lines.filter(({ points }) => points[0]!.x > 590 && points.at(-1)!.x < 230);
@@ -97,6 +97,9 @@ test("bows the long leg of the coffee lot return arrow in one pen stroke", async
   const straightY = start!.y + proportion * (end!.y - start!.y);
   expect(middle!.y - straightY).toBeGreaterThan(3);
   expect(middle!.y - straightY).toBeLessThan(9);
+  const drop = points.filter(({ x, y }) => x < 320 && y >= 260 && y <= 308);
+  const verticalRun = drop.filter(({ x }) => Math.abs(x - 284) < 1.5);
+  expect((verticalRun.at(-1)?.y ?? 0) - (verticalRun[0]?.y ?? 0)).toBeLessThan(32);
 });
 
 test("reports the node or group that cannot hold its supplied label", () => {

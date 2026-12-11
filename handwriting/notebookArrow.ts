@@ -165,8 +165,11 @@ function automaticPath(
     const corner = route[i]!,
       before = route[i - 1]!,
       after = route[i + 1]!;
-    const radius = Math.min(18, distance(before, corner) * 0.4, distance(after, corner) * 0.4);
-    path.lineTo(...toward(corner, before, radius)).quadTo(...corner, ...toward(corner, after, radius));
+    // Let the pen turn across more of a short leg. Unequal setbacks keep the
+    // bend from reading as a circular elbow, and leave room for the next turn.
+    const entry = Math.min(46, distance(before, corner) * 0.44);
+    const exit = Math.min(40, distance(after, corner) * 0.49);
+    path.lineTo(...toward(corner, before, entry)).quadTo(...corner, ...toward(corner, after, exit));
   }
   return path.lineTo(...route.at(-1)!).done();
 }
