@@ -51,6 +51,21 @@ function deviation([x, y]: Point, a: Point, b: Point) {
   return Math.abs(dx * (y - a[1]) - dy * (x - a[0])) / Math.hypot(dx, dy);
 }
 
+// Compare gestures in their own coordinates so different box sizes or shifted
+// ports alone cannot disguise two copies of the same curve.
+function sidewaysProgress(shaft: Point[], forwardAxis: number, progress: number) {
+  const acrossAxis = 1 - forwardAxis;
+  const start = shaft[0]!,
+    end = shaft.at(-1)!;
+  const span = end[forwardAxis]! - start[forwardAxis]!;
+  const next = shaft.findIndex((p) => (p[forwardAxis]! - start[forwardAxis]!) / span >= progress);
+  const a = shaft[next - 1]!,
+    b = shaft[next]!;
+  const t = (start[forwardAxis]! + progress * span - a[forwardAxis]!) / (b[forwardAxis]! - a[forwardAxis]!);
+  const at = a[acrossAxis]! + t * (b[acrossAxis]! - a[acrossAxis]!);
+  return (at - start[acrossAxis]!) / (end[acrossAxis]! - start[acrossAxis]!);
+}
+
 // Sample each drawn segment at one-unit intervals so a long flat section cannot
 // jump over a label between two sampled points.
 function labelClearance(shaft: Point[], document: Document, id: string) {
@@ -73,6 +88,21 @@ function labelClearance(shaft: Point[], document: Document, id: string) {
 }
 
 for (const direction of ["TD", "BT", "LR", "RL"]) {
+  test(`sibling decision arrows bend at different points in ${direction}`, () => {
+    const source = DECISION.replace("flowchart TD", `flowchart ${direction}`);
+    const document = render(source);
+    const again = render(source);
+    const paths = ["L_B_C_0", "L_B_D_0"].map((id) => {
+      const { shaft } = edge(document, id);
+      expect(edge(again, id).shaft).toEqual(shaft);
+      return shaft;
+    });
+    const axis = Number(["TD", "BT"].includes(direction));
+    const gaps = [0.15, 0.3, 0.5].map((t) =>
+      Math.abs(sidewaysProgress(paths[0]!, axis, t) - sidewaysProgress(paths[1]!, axis, t)),
+    );
+    expect(Math.max(...gaps)).toBeGreaterThan(0.2);
+  });
   test(`decision branches sweep from their facing side to each action in ${direction}`, () => {
     const document = render(DECISION.replace("flowchart TD", `flowchart ${direction}`));
     const [cx, cy] = nodeCentre(document, "B");
@@ -138,6 +168,12 @@ test("four outcomes have visibly separate curved arrows on each side of the deci
     const [a, b] = pair;
     expect(Math.hypot(a![0] - b![0], a![1] - b![1])).toBeGreaterThan(6);
   }
+});
+
+test("branches that both turn inward under a wide diamond finish their bends at different points", () => {
+  const document = render("flowchart LR\n A{Which entrance will you use?} --> B[L]\n A --> C[R]");
+  const [left, right] = ["L_A_B_0", "L_A_C_0"].map((id) => sidewaysProgress(edge(document, id).shaft, 0, 0.25));
+  expect(Math.abs(left! - right!)).toBeGreaterThan(0.2);
 });
 
 test("the long branch passes beside the intervening node", () => {

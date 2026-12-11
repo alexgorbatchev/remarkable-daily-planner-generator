@@ -19,8 +19,7 @@ test("writes headings, sections, body text, bullets and native task marks in rea
   const first = lines.at(0);
   const last = lines.at(-1);
   assert(first && last);
-  expect(first.color.name).toBe("BLUE");
-  expect(last.color.name).toBe("BLACK");
+  expect(new Set(lines.map((line) => line.color.name))).toEqual(new Set(["BLACK"]));
   expect(Math.min(...last.points.map((p) => p.y))).toBeGreaterThan(Math.max(...first.points.map((p) => p.y)));
 });
 

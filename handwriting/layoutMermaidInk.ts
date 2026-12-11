@@ -11,7 +11,12 @@ import {
 } from "transformation-matrix";
 import { clearInkRectangle, type IInkBounds } from "./clearInkRectangle.ts";
 import { SeededRng } from "./SeededRng.ts";
-import { applyPenWeight, sketchMermaidGeometry, type IFlowchartStart } from "./sketchMermaidGeometry.ts";
+import {
+  applyPenWeight,
+  attachFlowchartJoint,
+  sketchMermaidGeometry,
+  type IFlowchartJoint,
+} from "./sketchMermaidGeometry.ts";
 import { sketchMermaidRibbon } from "./sketchMermaidRibbon.ts";
 import { sketchMermaidText } from "./sketchMermaidText.ts";
 import { createHandStyle } from "./strokePhysics.ts";
@@ -38,8 +43,22 @@ const PRESENTATION = [
   "display",
   "opacity",
 ];
-const SERIES_COLORS: readonly PenColorName[] = ["BLUE", "BLACK", "GREEN", "RED"];
+const SERIES_COLORS: readonly PenColorName[] = ["BLACK", "BLUE", "GREEN", "RED"];
 const HATCH_ANGLES = [45, -45, 20, -20, 70, -70, 0];
+
+function useInkForBuiltinIcons(root: Element): void {
+  // Mermaid's built-in icon pack hardcodes a blue tile with a white glyph in every theme.
+  for (const group of root.getElementsByTagName("g")) {
+    const tile = group.children[0];
+    if (tile?.tagName !== "rect" || tile.getAttribute("fill") !== "#087ebf") continue;
+    tile.setAttribute("fill", "black");
+    for (const part of group.getElementsByTagName("*")) {
+      for (const attr of ["fill", "stroke"]) {
+        if (part.getAttribute(attr) === "#fff") part.setAttribute(attr, "black");
+      }
+    }
+  }
+}
 
 function paintOf(element: Element, inherited: Paint): Paint {
   const paint = { ...inherited };
@@ -113,7 +132,8 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
   const rng = new SeededRng(6941);
   const pieSlices = new Map<string, number>();
   const diagramType = root.getAttribute("aria-roledescription");
-  const flowchartStarts = new Map<Point, IFlowchartStart>();
+  if (diagramType === "architecture" || diagramType === "treeView") useInkForBuiltinIcons(root);
+  const flowchartJoints = new Map<Point, IFlowchartJoint>();
   const isSankey = diagramType === "sankey";
   let lines: Line[] = [];
 
@@ -195,13 +215,11 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
     );
     let color = stroke && stroke !== "WHITE" ? stroke : fill;
     if (stroke === "BLACK" && fill && fill !== "WHITE") color = fill;
-    if (color === "BLACK" && fill && /\b(node|actor)\b/.test(classes)) color = "BLUE";
     let hatchIndex = 0;
     if (isPie) {
       const key = element.getAttribute("data-id") ?? element.parentElement?.getAttribute("data-id") ?? paint.fill ?? "";
       hatchIndex = pieSlices.get(key) ?? pieSlices.size;
       pieSlices.set(key, hatchIndex);
-      color = SERIES_COLORS[hatchIndex % SERIES_COLORS.length];
     } else if (color) {
       hatchIndex = Math.max(0, SERIES_COLORS.indexOf(color));
     }
@@ -222,11 +240,11 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
         project,
         {
           style,
-          flowchartStarts:
+          flowchartJoints:
             diagramType === "flowchart" &&
-            ((tag === "polygon" && /\bnode\b/.test(classes)) ||
-              (tag === "path" && /\bflowchart-link\b/.test(classes) && !element.hasAttribute("class")))
-              ? flowchartStarts
+            (((tag === "rect" || tag === "polygon") && /\bnode\b/.test(classes)) ||
+              (tag === "path" && /\bflowchart-link\b/.test(classes)))
+              ? flowchartJoints
               : undefined,
           boxShadow:
             diagramType === "flowchart" &&
@@ -246,6 +264,11 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
   visit(root, compose(scale(zoom), translate(-x, -y)), { fill: "black" }, "");
   if (!lines.length) throw new Error("diagram contains no visible ink");
 
+  if (flowchartJoints.size)
+    lines = lines.map((line) => {
+      const joint = flowchartJoints.get(line.points[0]!);
+      return joint ? attachFlowchartJoint(line, joint) : line;
+    });
   // Sketch overshoot and point marks can extend beyond Mermaid's typeset viewBox.
   const bounds = inkBounds(lines);
   const xMin = Math.min(0, bounds.left),
@@ -258,10 +281,7 @@ export function layoutMermaidInk(svg: string, left: number, top: number, width: 
     height,
     lines: lines.map((line) => ({
       ...line,
-      points: line.points.map((p) => {
-        const at = flowchartStarts.get(p)?.snapped;
-        return { ...p, x: left + ((at?.[0] ?? p.x) - xMin) * fit, y: top + ((at?.[1] ?? p.y) - yMin) * fit };
-      }),
+      points: line.points.map((p) => ({ ...p, x: left + (p.x - xMin) * fit, y: top + (p.y - yMin) * fit })),
     })),
   };
 }

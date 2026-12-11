@@ -10,6 +10,7 @@ import {
 import { streamWriter } from "@mermaid-js/core/svg";
 import { routePath } from "@mermaid-js/shared/svg/route";
 import { pointsOnPath } from "points-on-path";
+import { SeededRng } from "./SeededRng.ts";
 
 // A stroke can meet a box only if their projections overlap on both page axes
 // and on the perpendicular to the stroke. Boxes are centred in Mermaid's model.
@@ -53,6 +54,7 @@ function decisionSweep(
   end: RoutePoint,
   direction: LayoutModel["direction"],
   fraction: number,
+  sourceId: string,
 ): RoutePoint[] | undefined {
   const vertical = direction === "TB" || direction === "BT";
   const forward = direction === "TB" || direction === "LR" ? 1 : -1;
@@ -72,7 +74,22 @@ function decisionSweep(
     y: source.y + (vertical ? forward * forwardRadius : sideOffset),
     axis: vertical ? "h" : "v",
   };
-  if (inward) return [{ ...start, axis: end.axis }, end];
+  // Take one branch along the flow before swinging out. Vary that side between
+  // decisions while keeping the gesture stable when the page is regenerated.
+  const side = Bun.hash.crc32(sourceId) & 1 ? -1 : 1;
+  const followsFlow = Math.sign(across) === side;
+  if (inward || followsFlow) {
+    // Spread a broad S across the run. On an almost axial branch, finish the bend
+    // sooner so the small sideways movement is visible at notebook scale.
+    const aspect = Math.abs(Math.abs(across) - sideRadius) / (forward * along - forwardRadius);
+    const reach = Math.min(1, 0.36 + 1.6 * aspect) * (followsFlow ? 1 : 0.65);
+    const release = {
+      x: vertical ? end.x : start.x + (end.x - start.x) * reach,
+      y: vertical ? start.y + (end.y - start.y) * reach : end.y,
+      axis: end.axis,
+    };
+    return reach < 1 ? [{ ...start, axis: end.axis }, release, end] : [{ ...start, axis: end.axis }, end];
+  }
   const corner = { x: vertical ? end.x : start.x, y: vertical ? start.y : end.y, axis: start.axis };
   return [start, corner, end];
 }
@@ -102,7 +119,11 @@ function decisionBranches(graph: LayoutGraph, model: LayoutModel) {
     outerFirst.forEach(({ index }, rank) => {
       const edge = graph.edges[index]!;
       edges[siblings[rank]!.index] = edge;
-      fractions.set(edge.id, siblings.length === 1 ? 0.5 : 0.65 - (0.3 * rank) / (siblings.length - 1));
+      const fraction =
+        siblings.length === 1
+          ? new SeededRng(Bun.hash.crc32(edge.id)).uniform(0.455, 0.545)
+          : 0.65 - (0.3 * rank) / (siblings.length - 1);
+      fractions.set(edge.id, fraction);
     });
   }
   return { edges, fractions };
@@ -208,7 +229,7 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
     if (!direct || travelled > direct + 0.01) continue;
     const source = model.nodes.get(edge.source)!;
     const fraction = fractions.get(edge.id);
-    const sweep = fraction === undefined ? undefined : decisionSweep(source, b, model.direction, fraction);
+    const sweep = fraction === undefined ? undefined : decisionSweep(source, b, model.direction, fraction, edge.source);
     const points = sweep ?? [a, b];
     let path: Point[] = points;
     if (sweep) {

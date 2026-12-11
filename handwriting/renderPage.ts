@@ -13,8 +13,8 @@ const LEFT = -616;
 const RIGHT = 616;
 const TOP = 212;
 const BODY = createHandStyle({ capHeight: 22 });
-const TITLE = createHandStyle({ capHeight: 31, color: "BLUE" });
-const HEADING = createHandStyle({ capHeight: 25, color: "BLUE" });
+const TITLE = createHandStyle({ capHeight: 31 });
+const HEADING = createHandStyle({ capHeight: 25 });
 
 export function renderPageLines(source: string): Line[] {
   const lines: Line[] = [];

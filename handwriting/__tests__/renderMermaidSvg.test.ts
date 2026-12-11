@@ -20,8 +20,11 @@ test("fits flowchart boxes to short handwritten labels", () => {
   expect(long!).toBeGreaterThan(short! + 12);
 });
 
-test("renders a combined bar and line chart with distinct series", () => {
-  const svg = renderMermaidSvg("xychart-beta\n x-axis [A, B]\n bar [3, 5]\n line [2, 4]");
+test("preserves an author's plot colors for a combined bar and line chart", () => {
+  const svg = renderMermaidSvg(
+    '---\nconfig:\n  themeVariables:\n    xyChart:\n      plotColorPalette: "#748aa1, #202020"\n---\n' +
+      "xychart-beta\n x-axis [A, B]\n bar [3, 5]\n line [2, 4]",
+  );
   expect(svg.includes('aria-roledescription="xychart"')).toBe(true);
   expect(svg.includes('fill="#748aa1"')).toBe(true);
   expect(svg.includes('stroke="#202020"')).toBe(true);

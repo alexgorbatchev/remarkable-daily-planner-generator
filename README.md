@@ -281,7 +281,7 @@ With Bun and just installed, run `bun install --frozen-lockfile` once. Then gene
 just ink-page notes.md notes.rm
 ```
 
-The command writes one local reMarkable v6 ink page with editable strokes and room above the title for the planner header. Choose a fresh output path for each render. If an entry exceeds the page or contains a character the handwriting alphabet cannot draw, the command reports the source line. The result is the ink component of a notebook page.
+The command writes one local reMarkable v6 ink page with editable strokes and room above the title for the planner header. Black is the default pen color for text, shapes, and diagrams. Choose a fresh output path for each render. If an entry exceeds the page or contains a character the handwriting alphabet cannot draw, the command reports the source line. The result is the ink component of a notebook page.
 
 ### Mermaid diagrams
 
@@ -298,7 +298,7 @@ flowchart LR
 - [ ] Bring the field notebook
 ````
 
-Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with handwritten labels and loosely traced outlines. In open space, branches curve from the middle of a decision diamond’s sloping sides toward the next boxes, with labels beside the arrows. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. The diagram fits the writing width, and the next entry starts below it.
+Run the same `just ink-page` command. The planner draws the diagram in editable ballpoint strokes with handwritten labels and loosely traced outlines. In open space, each branch leaves near the middle of the facing side of a decision diamond and follows its own sweep toward the next box. Labels sit beside the arrows. Bar charts use uneven diagonal hatching, and line charts mark each sample with a cross. A bar and a line can share the black pen. A second line series gets a different color so you can follow it through a crossing. You can also set a color explicitly in Mermaid, for example to mark a status. The diagram fits the writing width, and the next entry starts below it.
 
 Edit the Mermaid source and generate a fresh page to change a diagram as a group. The renderer works offline. Words outside the handwriting alphabet use local font outlines, and image nodes produce an error.
 

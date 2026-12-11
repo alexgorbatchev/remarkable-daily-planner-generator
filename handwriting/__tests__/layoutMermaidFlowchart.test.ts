@@ -68,7 +68,7 @@ test("a decision can fan out around an intervening action while its centre branc
   const centre = result.nodes.get("A")!.x;
   expect(result.edges.get("A-C")!.points.every((p) => p.x === centre)).toBe(true);
   const open = result.edges.get("A-B")!;
-  expect(open.points.length).toBeGreaterThan(2);
+  expect(open.curve).toBe("curved");
   expect(open.points[0]!.x).toBeLessThan(centre);
 });
 

@@ -9,6 +9,38 @@ function diagram(content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">${content}</svg>`;
 }
 
+function diagramPens(source: string) {
+  return new Set(layoutMermaidInk(renderMermaidSvg(source), 0, 0, 700).lines.map((line) => line.color.name));
+}
+
+test.each([
+  ["flowchart", "flowchart LR\n A --> B"],
+  ["sequence", "sequenceDiagram\n Agent->>Planner: Check"],
+  ["mind map", "mindmap\n  root((Trip))\n    Food\n    Gear"],
+  ["timeline", "timeline\n 2025 : Plan\n 2026 : Survey"],
+  ["C4 system", 'C4Context\nSystem(a, "Library")'],
+  ["built-in architecture icon", "architecture-beta\n service disk(disk)[Storage]"],
+  ["journey with one actor", "journey\n section Trip\n Travel: 3: Crew"],
+  ["bar and line", "xychart-beta\n bar [3,5]\n line [2,4]"],
+  ["single pie slice", 'pie\n "Survey": 1'],
+  ["single flow", "sankey-beta\nA,B,2\nB,C,2"],
+])("uses only black ink for an ordinary %s", (_, source) => {
+  expect(diagramPens(source)).toEqual(new Set(["BLACK"]));
+});
+
+test("keeps an authored status color and distinguishes overlapping line series", () => {
+  expect(diagramPens("flowchart LR\n A --> B\n style B fill:#ff0000")).toEqual(new Set(["BLACK", "RED"]));
+  expect(diagramPens("xychart-beta\n line [3,5]\n line [2,4]")).toEqual(new Set(["BLACK", "BLUE"]));
+});
+
+test("draws the glyph inside built-in architecture icons in ink", () => {
+  const [disk, server] = ["disk", "server"].map(
+    (name) =>
+      layoutMermaidInk(renderMermaidSvg(`architecture-beta\n service a(${name})[Storage]`), 0, 0, 400).lines.length,
+  );
+  expect(disk).not.toBe(server);
+});
+
 test("retains the visible regions of transformed shapes and text as round-trippable native strokes", () => {
   const shape = '<g transform="translate(20,10)"><circle cx="20" cy="20" r="10" fill="blue"/></g>';
   const text = '<text x="100" y="40" font-size="20" font-family="sans-serif">Review</text>';
@@ -154,7 +186,8 @@ test("both decision branches remain continuous curved pen strokes attached to th
   const svg = renderMermaidSvg(`flowchart TD
     A[Arrive] --> B{Gate open?}
     B -->|Yes| C[Start survey]
-    B -->|No| D[Call ranger]`);
+    B -->|No| D[Call ranger]
+    style B stroke:blue`);
   const page = layoutMermaidInk(svg, 0, 0, 1120);
   const lines = readBlocks(serializeLayeredRm([{ name: "Diagram", lines: page.lines }])).flatMap((block) =>
     block.kind === "sceneLineItem" && block.item.value ? [block.item.value] : [],
@@ -187,5 +220,34 @@ test("both decision branches remain continuous curved pen strokes attached to th
       }),
     );
     expect(distance).toBeLessThanOrEqual(1.5);
+  }
+});
+
+test("the shaft and both wings meet the drawn target border after clipping and native serialization", () => {
+  for (const marker of ["M100,90l-4,-8h8Z", "M160,120l8,-4v8Z", "M100,150l4,8h-8Z", "M40,120l-8,4v-8Z"]) {
+    const svg = `<svg viewBox="0 0 200 200" aria-roledescription="flowchart">
+      <g class="flowchart-link"><path class="marker" d="${marker}" fill="black"/></g>
+      <g class="node"><rect x="40" y="90" width="120" height="60" fill="white" stroke="blue"/></g>
+    </svg>`;
+    const { lines } = layoutMermaidInk(svg, 0, 0, 300);
+    const scene = readBlocks(serializeLayeredRm([{ name: "Diagram", lines }])).flatMap((block) =>
+      block.kind === "sceneLineItem" && block.item.value ? [block.item.value] : [],
+    );
+    const tips = scene.filter((line) => line.color.name === "BLACK").map((line) => line.points.at(-1)!);
+    const outline = scene.filter((line) => line.color.name === "BLUE").slice(0, 4);
+    expect(tips).toHaveLength(3);
+    for (const tip of tips) {
+      const distances = outline.flatMap(({ points }) =>
+        points.slice(1).map((b, i) => {
+          const a = points[i]!;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const t = Math.max(0, Math.min(1, ((tip.x - a.x) * dx + (tip.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+          return Math.hypot(tip.x - a.x - t * dx, tip.y - a.y - t * dy);
+        }),
+      );
+      expect(Math.min(...distances)).toBeLessThan(0.01);
+      expect(Math.hypot(tip.x - tips[0]!.x, tip.y - tips[0]!.y)).toBeLessThan(0.01);
+    }
   }
 });

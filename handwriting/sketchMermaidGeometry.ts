@@ -7,9 +7,27 @@ import { sketchArrowhead, sketchCurve, sketchDashedCurve, sketchLine } from "./s
 import { catmullRomSample, createLine, pointsToRm } from "./strokePhysics.ts";
 import type { IHandStyle, Point2D, Stroke2D } from "./types.ts";
 
-export interface IFlowchartStart {
+export interface IFlowchartJoint {
   readonly port: Point2D;
+  readonly end: "start" | "tip";
   snapped?: Point2D;
+}
+
+export function attachFlowchartJoint(line: Line, joint: IFlowchartJoint): Line {
+  const at = joint.snapped;
+  if (!at) return line;
+  const first = line.points[0]!;
+  const anchor = joint.end === "tip" ? line.points.at(-1)! : first;
+  // Blend short marker strokes into their common tip, keeping their bases on the shaft.
+  // Fade a shaft's correction near its start so the rest of its pen gesture stays intact.
+  const points = line.points.map((p, i) => {
+    const weight =
+      joint.end === "tip"
+        ? i / (line.points.length - 1)
+        : Math.max(0, 1 - Math.hypot(p.x - first.x, p.y - first.y) / 12);
+    return { ...p, x: p.x + weight * (at[0] - anchor.x), y: p.y + weight * (at[1] - anchor.y) };
+  });
+  return { ...line, points };
 }
 
 export function applyPenWeight(line: Line): Line {
@@ -33,7 +51,7 @@ export interface IMermaidGeometryPaint {
   readonly pointMarks?: boolean;
   readonly boxShadow?: boolean;
   readonly measured?: boolean;
-  readonly flowchartStarts?: Map<Point, IFlowchartStart>;
+  readonly flowchartJoints?: Map<Point, IFlowchartJoint>;
 }
 
 function shapePath(element: Element): string {
@@ -286,9 +304,12 @@ export function sketchMermaidGeometry(
     const angle = Math.atan2(tip[1] - base[1], tip[0] - base[0]);
     // Flowchart shafts stop at the original filled triangle's base. Join them to the new open tip.
     const shaft = marker === "marker" ? sketchLine(base, tip, paint.style, rng, { bowScale: 0.15 }) : [];
-    return [...shaft, ...sketchArrowhead(tip, angle, paint.style, rng, Math.max(7, distance(wing, tip)))].map(
+    const ink = [...shaft, ...sketchArrowhead(tip, angle, paint.style, rng, Math.max(7, distance(wing, tip)))].map(
       applyPenWeight,
     );
+    // Clipping the tip against an opaque box may replace the last sample. The first survives.
+    for (const line of ink) paint.flowchartJoints?.set(line.points[0]!, { port: tip, end: "tip" });
+    return ink;
   }
   const lines: Line[] = [];
   const boundaries: Stroke2D[] = [];
@@ -319,13 +340,14 @@ export function sketchMermaidGeometry(
   const ink = (paint.hatch ? [...sketchHatching(boundaries, paint, rng), ...lines] : lines).map(applyPenWeight);
   const contour = contours[0];
   const first = ink[0]?.points[0];
-  if (paint.flowchartStarts && contour?.length && first) {
-    if (element.localName === "path") {
-      paint.flowchartStarts.set(first, { port: contour[0]! });
-    } else if (element.localName === "polygon") {
-      // Mermaid draws edges first. Anchor their touchdown to the actual side of a leaning diamond.
-      const sides = ink.slice(0, contour.length - 1).map((line) => line.points.map((p): Point2D => [p.x, p.y]));
-      for (const joint of paint.flowchartStarts.values()) {
+  if (paint.flowchartJoints && contour?.length && first) {
+    if (element.localName === "path" && !marker) {
+      paint.flowchartJoints.set(first, { port: contour[0]!, end: "start" });
+    } else if (element.localName === "polygon" || element.localName === "rect") {
+      // Mermaid draws the connectors first. Use the actual outline, excluding shadows and retraces.
+      const sideCount = /[acqst]/i.test(path) || paint.hatch ? 1 : contour.length - 1;
+      const sides = lines.slice(0, sideCount).map((line) => line.points.map((p): Point2D => [p.x, p.y]));
+      for (const joint of paint.flowchartJoints.values()) {
         if (distance(joint.port, slideAlongEdge(joint.port, 0, [contour])) > 0.1) continue;
         joint.snapped = slideAlongEdge(joint.port, 0, sides, false);
       }
