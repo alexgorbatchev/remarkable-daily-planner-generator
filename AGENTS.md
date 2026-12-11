@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-12-10 21:48
+last_modified: 2026-12-10 22:02
 status: current
 ---
 
@@ -13,7 +13,7 @@ This repository generates linked PDF planners with Typst and Bash.
 - List tasks: `just`
 - For a handwritten page, write [the supported Markdown](README.md#write-a-native-handwriting-page) and run `just ink-page notes.md notes.rm`. Use fenced Mermaid blocks for diagrams and the handwriting primitives for custom positioning.
 - Draw handwritten pages in black. Reserve other ink colors for an explicit choice or a visual distinction the reader needs, such as a highlight or a chart legend.
-- Render Mermaid diagrams as freehand notebook sketches. When a decision branches into open space, start each arrow near the middle of the sloping side facing its destination and sweep it toward the next box. Draw each open branch in one continuous turn. Vary the bow between siblings. Keep labels close to their arrows with a visible gap. Place horizontal labels above the shaft and paired vertical labels on the outside of each arrow. Use the same handwriting as the notes for all diagram labels. Use irregular pen outlines and uneven chart hatching. Keep arrowheads connected and chart marks aligned with their data.
+- Render Mermaid diagrams as freehand notebook sketches. When a decision branches into open space, start each arrow near the middle of the sloping side facing its destination and sweep it toward the next box. Draw each open branch in one continuous turn. Vary the bow between siblings. When two arrows join the same boxes in open space, give one a shallow sweep and the other a fuller sweep. Keep labels close to their arrows with a visible gap. Place horizontal labels above the shaft and paired vertical labels on the outside of each arrow. Use the same handwriting as the notes for all diagram labels. Use irregular pen outlines and uneven chart hatching. Keep arrowheads connected and chart marks aligned with their data.
 - Native planner migrations: `just migrate --help`; setup: `just migration-setup`; checks: `just migration-test`. Cloud preparation, publication, and resumption require remarkable CLI 1.2+; see [scripts/AGENTS.md](scripts/AGENTS.md).
 - Build and open on macOS: `just build 2026 --open`
 - Include standups: `just build 2026 --standup --open`

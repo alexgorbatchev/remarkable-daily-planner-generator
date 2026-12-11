@@ -128,6 +128,57 @@ for (const direction of ["TD", "BT"]) {
   });
 }
 
+test.each([
+  ["TD", 0, [-1, 0], [1, 0]],
+  ["BT", 0, [-1, 0], [1, 0]],
+  ["LR", 1, [0, -1], [0, -1]],
+  ["RL", 1, [0, -1], [0, -1]],
+] as const)(
+  "the two arrows from Intake to File bow apart in single pen sweeps in %s",
+  (direction, across, read, save) => {
+    const document = render(`flowchart ${direction}\n A[Intake] -->|Read| B[File]\n A -->|Save| B`);
+    const [readId, saveId] = ["L_A_B_0", "L_A_B_2"] as const;
+    for (const [id, side] of [
+      [readId, -1],
+      [saveId, 1],
+    ] as const) {
+      const { shaft, marker } = edge(document, id);
+      const start = shaft[0]!,
+        end = shaft.at(-1)!;
+      expectSingleSweep(shaft);
+      const outerPort = Math.max(side * start[across], side * marker[0]![across]);
+      expect(Math.max(...shaft.map((point) => side * point[across])) - outerPort).toBeGreaterThan(4);
+      const [tip, left, right] = marker;
+      assert(tip && left && right);
+      expect(Math.hypot((left[0] + right[0]) / 2 - end[0], (left[1] + right[1]) / 2 - end[1])).toBeLessThan(1.5);
+    }
+    expectArrowLabel(document, readId, [...read]);
+    expectArrowLabel(document, saveId, [...save]);
+  },
+);
+
+test("each curved arrow in a round trip still points into its own destination", () => {
+  const document = render("flowchart TD\n A[Intake] -->|Read| B[File]\n B -->|Return| A");
+  for (const [id, from, to, label, side] of [
+    ["L_A_B_0", "A", "B", "Read", -1],
+    ["L_B_A_0", "B", "A", "Return", 1],
+  ] as const) {
+    const source = nodeBox(document, from);
+    const target = nodeBox(document, to);
+    const forward = Math.sign(target.y - source.y);
+    const { shaft, marker } = edge(document, id);
+    expectSingleSweep(shaft);
+    const [tip, left, right] = marker;
+    assert(tip && left && right);
+    expect(shaft[0]![1]).toBeCloseTo(source.y + (forward * source.height) / 2, 1);
+    expect(tip[1]).toBeCloseTo(target.y - (forward * target.height) / 2, 1);
+    expect(Math.abs(tip[0] - target.x)).toBeLessThan(target.width / 2);
+    expect(forward * (tip[1] - (left[1] + right[1]) / 2)).toBeGreaterThan(0);
+    expect(group(document, "edgeLabel", id).textContent).toBe(label);
+    expectArrowLabel(document, id, [side, 0]);
+  }
+});
+
 for (const direction of ["TD", "BT", "LR", "RL"]) {
   test(`sibling decision arrows bend at different points in ${direction}`, () => {
     const source = DECISION.replace("flowchart TD", `flowchart ${direction}`);

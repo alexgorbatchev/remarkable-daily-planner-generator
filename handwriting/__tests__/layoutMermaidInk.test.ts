@@ -137,8 +137,9 @@ test.each([
       ["BLUE", "GREEN", -1],
       ["RED", "MAGENTA", 1],
     ] as const) {
+      // Arrowhead wings scale with the rest of the diagram.
       const shafts = lines.filter(
-        ({ color, points }) => color.name === shaftPen && Math.abs(points[0]!.y - points.at(-1)!.y) > 20,
+        ({ color, points }) => color.name === shaftPen && Math.abs(points[0]!.y - points.at(-1)!.y) > 20 * scale,
       );
       expect(shafts).toHaveLength(1);
       const shaft = shafts[0]!.points;

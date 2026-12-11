@@ -83,21 +83,50 @@ function decisionSweep(
   const [sideways, advance] = !broad ? [1, 0.245] : inward ? [-0.25, 0.72] : [1.25, 0.1];
   const dx = end.x - start.x;
   const dy = end.y - start.y;
-  const curve = streamWriter()
-    .path()
-    .moveTo(start.x, start.y)
-    .quadTo(
-      start.x + dx * (vertical ? sideways : advance),
-      start.y + dy * (vertical ? advance : sideways),
-      end.x,
-      end.y,
-    )
-    .done();
+  return quadraticSweep(
+    start,
+    {
+      x: start.x + dx * (vertical ? sideways : advance),
+      y: start.y + dy * (vertical ? advance : sideways),
+    },
+    end,
+    markerRoom,
+  );
+}
+
+function quadraticSweep(start: RoutePoint, control: Point, end: RoutePoint, markerRoom: number): RoutePoint[] {
+  const curve = streamWriter().path().moveTo(start.x, start.y).quadTo(control.x, control.y, end.x, end.y).done();
   // Mermaid trims the first and last segments to make room for its arrowheads.
   const interior = pointsOnPath(curve, 0.12)[0]!.filter(
     ([x, y]) => Math.hypot(x - start.x, y - start.y) > markerRoom && Math.hypot(x - end.x, y - end.y) > markerRoom,
   );
   return [start, ...interior.map(([x, y]) => ({ x, y, axis: end.axis })), end];
+}
+
+// A parallel route uses its own lane between the facing sides of the two boxes.
+// The original bend tells us which way to bow without swapping the arrows.
+function parallelSweep(points: RoutePoint[], direction: LayoutModel["direction"], markerRoom: number) {
+  const start = points[0]!,
+    end = points.at(-1)!;
+  const vertical = direction === "TB" || direction === "BT";
+  const along = vertical ? "y" : "x";
+  const across = vertical ? "x" : "y";
+  const run = end[along] - start[along];
+  if (points[1]![across] !== start[across] || points.at(-2)![across] !== end[across]) return;
+  if (!run || points.some((p, i) => i > 0 && (p[along] - points[i - 1]![along]) * run < 0)) return;
+  // Only replace a detour on one side of both ports. Straight lanes need no bend.
+  const offsets = points.map((p) => p[across]);
+  const low = Math.min(start[across], end[across]) - Math.min(...offsets);
+  const high = Math.max(...offsets) - Math.max(start[across], end[across]);
+  const bendsLow = low > 0;
+  const bendsHigh = high > 0;
+  if (bendsLow === bendsHigh) return;
+  // Give the two strokes different depths and place their widest points at different points along the route.
+  const bow = bendsHigh ? Math.min(high * 0.94, Math.abs(run) * 0.28) : -Math.min(low * 0.42, Math.abs(run) * 0.18);
+  const t = bendsHigh ? 0.63 : 0.32;
+  const control = { x: start.x + t * (end.x - start.x), y: start.y + t * (end.y - start.y) };
+  control[across] += 2 * bow;
+  return quadraticSweep(start, control, end, markerRoom);
 }
 
 function decisionBranches(graph: LayoutGraph, model: LayoutModel) {
@@ -277,7 +306,6 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
     if (
       !route ||
       route.points.length < 2 ||
-      route.points.length > 6 ||
       edge.source === edge.target ||
       edge.minLen !== 1 ||
       edge.ports ||
@@ -286,28 +314,33 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
       edge.endLabel
     )
       continue;
-    if (
-      graph.edges.some(
-        (other) =>
-          other !== edge &&
-          ((other.source === edge.source && other.target === edge.target) ||
-            (other.source === edge.target && other.target === edge.source)),
-      )
-    )
-      continue;
+    const hasParallel = graph.edges.some(
+      (other) =>
+        other !== edge &&
+        ((other.source === edge.source && other.target === edge.target) ||
+          (other.source === edge.target && other.target === edge.source)),
+    );
     const a = route.points[0]!;
     const b = route.points.at(-1)!;
-    const direct = cityBlock(a, b);
-    // A reversal is a detour, including a feedback path running beside the graph.
-    const travelled = route.points.reduce((sum, p, i) => (i ? sum + cityBlock(p, route.points[i - 1]!) : sum), 0);
-    if (!direct || travelled > direct + 0.01) continue;
-    const source = model.nodes.get(edge.source)!;
-    const fraction = fractions.get(edge.id);
-    const sweep =
-      fraction === undefined
-        ? undefined
-        : decisionSweep(source, b, model.direction, fraction, edge.source, graph.headRoom ?? 0);
-    const path = sweep ?? [a, b];
+    let path: RoutePoint[];
+    if (hasParallel) {
+      const sweep = parallelSweep(route.points, model.direction, graph.headRoom ?? 0);
+      if (!sweep) continue;
+      path = sweep;
+    } else {
+      if (route.points.length > 6) continue;
+      const direct = cityBlock(a, b);
+      // A reversal is a detour, including a feedback path running beside the graph.
+      const travelled = route.points.reduce((sum, p, i) => (i ? sum + cityBlock(p, route.points[i - 1]!) : sum), 0);
+      if (!direct || travelled > direct + 0.01) continue;
+      const source = model.nodes.get(edge.source)!;
+      const fraction = fractions.get(edge.id);
+      const sweep =
+        fraction === undefined
+          ? undefined
+          : decisionSweep(source, b, model.direction, fraction, edge.source, graph.headRoom ?? 0);
+      path = sweep ?? [a, b];
+    }
     if (
       [...model.nodes].some(([id, box]) => id !== edge.source && id !== edge.target && pathTouchesBox(path, box)) ||
       [...labels].some(([id, box]) => id !== edge.id && pathTouchesBox(path, box)) ||
@@ -321,7 +354,7 @@ export const layoutMermaidFlowchart: LayoutEngine = (graph, context) => {
     route.points = path;
     route.curve = "linear";
   }
-  // Parallel arrows and detours keep their routed shafts. Position their words
+  // Obstructed detours keep their routed shafts. Position their words
   // against the rounded paths that will actually be drawn.
   for (const id of unplaced) {
     const route = model.edges.get(id)!;
