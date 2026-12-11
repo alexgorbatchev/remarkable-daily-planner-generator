@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-12-11 08:14
+last_modified: 2026-12-11 11:35
 status: current
 ---
 
@@ -11,7 +11,6 @@ This repository generates linked PDF planners with Typst and Bash.
 ## Commands
 
 - List tasks: `just`
-- For editable ink, install [InkScene](https://github.com/alexgorbatchev/inkscene#installation) and run `just ink-page notes.md notes.rm`. Follow InkScene’s authoring and drawing guidance for Markdown, Mermaid, and positioned JSON.
 - Native planner migrations: `just migrate --help`; setup: `just migration-setup`; checks: `just migration-test`. Cloud preparation, publication, and resumption require remarkable CLI 1.2+; see [scripts/AGENTS.md](scripts/AGENTS.md).
 - Build and open on macOS: `just build 2026 --open`
 - Include standups: `just build 2026 --standup --open`

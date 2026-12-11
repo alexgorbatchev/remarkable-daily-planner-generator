@@ -262,16 +262,6 @@ Both navigation rows use `left`, `center`, or `right` alignment. `quick_jump_sho
 
 All writing areas use the same `writing` settings and share 5mm grid cells by default. Set `pattern` to `"grid"`, `"lines"`, or `"none"`; `spacing` controls square cell size or horizontal line spacing. Set `style`, `color`, and `thickness` to change the strokes. Each Day section can override the defaults with, for example, `writing: (..WRITING, pattern: "grid", spacing: 7mm)`. Standup inherits Notes defaults; use `writing: (..WRITING, pattern: "lines")` inside `STANDUP` for horizontal lines, or `writing: (..daily_notes.writing, spacing: 6mm)` for an independent grid size. `lines_count` controls each Day section's height in rows; checkbox settings remain per section.
 
-## Write a native handwriting page
-
-Install [InkScene from GitHub](https://github.com/alexgorbatchev/inkscene#installation) to render Markdown and diagrams as editable reMarkable ink. With `inkscene` on your `PATH`, generate an ink page from a Markdown note or a positioned diagram.
-
-```sh
-just ink-page notes.md notes.rm
-```
-
-See the InkScene guide for [Mermaid blocks](https://github.com/alexgorbatchev/inkscene#mermaid-diagrams) and [positioned diagrams](https://github.com/alexgorbatchev/inkscene#positioned-diagrams).
-
 ## Building
 
 Install [Typst](https://typst.app/open-source/#download) and [just](https://just.systems/). Run `just` to list commands. The recipes forward arguments to the Bash scripts in `scripts/`.

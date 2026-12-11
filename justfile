@@ -10,10 +10,6 @@ build *args:
 
 alias run := build
 
-# Create a native handwriting page from Markdown or a standalone .diagram.json file.
-ink-page source output *options:
-    @inkscene "$@"
-
 # Prepare, publish, and resume native planner migrations.
 migrate *args:
     uv run --python .venv/bin/python python scripts/migrate.py migration "$@"
