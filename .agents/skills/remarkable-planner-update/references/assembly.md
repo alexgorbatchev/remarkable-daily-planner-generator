@@ -6,11 +6,16 @@ observed legacy `pages` / `redirectionPageMap` and modern `cPages` formats. Miss
 duplicate, deleted, inserted, or unsupported native mappings stop the run.
 
 Preparation recognizes the exercised old headers and current default headers.
-For custom headers, supply `--source-map PAGE_MAP_JSON`. That map must contain
+For outlined or custom headers, supply `--source-map PAGE_MAP_JSON`. Outlined builds
+write a matching `.page-map.json` beside the PDF. That map must contain
 `pdf_sha256` matching the downloaded background PDF and a `pages` array with one
 `kind` and `date` per physical page. Calendar has `date: null`; daily kinds are
 `day`, `notes`, and `standup`. Earlier runs emit this file as `page-map.json`.
 Never reuse an inventory based only on matching filenames or page counts.
+
+Replacement templates use vector lettering by default. Pass `--no-outline` if the
+user requests searchable replacement labels. Keep the resulting page map for
+date lookup and future migrations, including when the output mixes both formats.
 
 Keep source page order and existing page types. Treat `--from` as the first new
 date, inclusive: retain every dated background before it and preserve the calendar.

@@ -7,6 +7,7 @@ set -euo pipefail  # Exit on any error, undefined variables, pipe failures
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
+source scripts/compile.sh
 
 usage() {
   printf '%s\n' \
@@ -19,6 +20,7 @@ usage() {
     '  --country=COUNTRY       Special dates country (default: usa)' \
     '  --standup               Include daily standup pages' \
     '  --standup=true|false    Override STANDUP.enabled from config' \
+    '  --outline=true|false    Draw labels as paths (default: true)' \
     '  --open                  Open the generated PDF' \
     '  --watch                 Rebuild when source files change' \
     '' \
@@ -89,6 +91,10 @@ while [[ $# -gt 0 ]]; do
       OPEN="true"
       shift
       ;;
+    --outline|--outline=*)
+      set_outline "$1"
+      shift
+      ;;
     --watch)
       WATCH="true"
       shift
@@ -137,14 +143,14 @@ if [[ "${WATCH}" == "true" ]]; then
 
   if [[ "${OPEN}" == "true" ]]; then
     command -v open &> /dev/null || die "Missing dependency: open (macOS)"
-    typst compile "${TYPST_INPUTS[@]}" src/index.typ "${OUTPUT_PATH}"
+    compile_planner compile "${OUTPUT_PATH}" "${TYPST_INPUTS[@]}"
     open "${OUTPUT_PATH}"
   fi
 
-  typst watch "${TYPST_INPUTS[@]}" src/index.typ "${OUTPUT_PATH}"
+  compile_planner watch "${OUTPUT_PATH}" "${TYPST_INPUTS[@]}"
 else
   # Compile the main document
-  typst compile "${TYPST_INPUTS[@]}" src/index.typ "${OUTPUT_PATH}"
+  compile_planner compile "${OUTPUT_PATH}" "${TYPST_INPUTS[@]}"
 
   echo "✓ Build successful!"
   echo "  Generated ${OUTPUT_PATH}"
@@ -155,8 +161,8 @@ else
     echo "  Pages: ${pages}"
   fi
 
-  if command -v stat &> /dev/null && command -v numfmt &> /dev/null; then
-    size=$(stat -f%z "${OUTPUT_PATH}" 2>/dev/null | numfmt --to=iec)
+  if command -v numfmt &> /dev/null; then
+    size=$(wc -c < "${OUTPUT_PATH}" | numfmt --to=iec)
   else
     size=$(ls -lh "${OUTPUT_PATH}" | awk '{print $5}')
   fi

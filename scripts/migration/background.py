@@ -12,6 +12,7 @@ from pypdf import PdfReader
 
 from .native import digest, write_json
 from .annotations import has_annotations
+from .outline import outline_pdf
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 DATE_PATTERN = re.compile(r"(?:(\d{4})\s+)?(" + "|".join(MONTHS) + r")\s+(\d{1,2})\b")
@@ -125,7 +126,7 @@ def validate_links(sources, selections, destinations, output):
     return count
 
 
-def build_background(root, work, source, pages, plan, year, country):
+def build_background(root, work, source, pages, plan, year, country, *, outline=True):
     dates = sorted(p["date"] for p in pages if p["kind"] == "day")
     weekends = any(date.fromisoformat(day).weekday() >= 5 for day in dates)
     if dates != annual_dates(year, weekends):
@@ -148,7 +149,13 @@ def build_background(root, work, source, pages, plan, year, country):
     write_json(settings_path, settings)
     template = work / "template.pdf"
     command = ["typst", "compile", "--root", str(root), "--input", f"year={year}", "--input", f"country={country}", "--input", f"weekends={str(weekends).lower()}", "--input", f"standup={str(bool(available_standups)).lower()}", "--input", f"migration-settings=/{settings_path.relative_to(root).as_posix()}", str(root / "scripts/migration/template.typ"), str(template)]
+    if outline:
+        command.insert(2, "--no-pdf-tags")
     subprocess.run(command, cwd=root, check=True, capture_output=True, text=True)
+    if outline:
+        outlined = work / "template-outlined.pdf"
+        outline_pdf(template, outlined)
+        template = outlined
     output_by_key = {(p["kind"], p["date"]): p["output_index"] for p in plan}
     destinations = {("old", p["source_index"]): p["output_index"] for p in plan if p["source_index"] is not None}
     destinations.update({("new", i): output_by_key[key] for key, i in template_index.items() if key in output_by_key})
@@ -177,4 +184,4 @@ def build_background(root, work, source, pages, plan, year, country):
                 elif old.get_contents().get_data() != page.get_contents().get_data():
                     raise ValueError("Annotated Day/Standup replacement needs a reviewed geometry override; choose a cutoff after that page")
     write_json(work / "page-map.json", {"pdf_sha256": digest(output.read_bytes()), "pages": [{"kind": p["kind"], "date": p["date"]} for p in plan]})
-    return {"page_count": len(plan), "link_count": links, "pdf_sha256": digest(output.read_bytes()), "weekends": weekends}
+    return {"page_count": len(plan), "link_count": links, "pdf_sha256": digest(output.read_bytes()), "weekends": weekends, "outline": outline}

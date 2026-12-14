@@ -41,7 +41,7 @@ def validate_title(title):
         raise ValueError("Use a nonempty document title without path separators")
 
 
-def prepare(root, work, source, source_archive, cutoff, title, country, standup, binary, source_map=None):
+def prepare(root, work, source, source_archive, cutoff, title, country, standup, binary, source_map=None, *, outline=True):
     validate_title(title)
     if "/" in binary:
         binary = str(Path(binary).resolve())
@@ -68,7 +68,7 @@ def prepare(root, work, source, source_archive, cutoff, title, country, standup,
         plan = plan_pages(pages, cutoff.isoformat(), standup)
         state = {"version": 2, "stage": "preparing", "source_id": document.id, "source_archive": str(document.path.relative_to(work)), "source_hashes": document.hashes(), "title": title, "cutoff": cutoff.isoformat(), "country": country, "remarkable": binary, "plan": plan}
         save(work, state)
-        state["background"] = build_background(root, work, document, pages, plan, cutoff.year, country)
+        state["background"] = build_background(root, work, document, pages, plan, cutoff.year, country, outline=outline)
         state["stage"] = "prepared"
         save(work, state)
         write_json(work / "preparation-verification.json", {"status": "PASS", **state["background"], "source_id": document.id, "source_native_files": len(document.strokes), "new_pages": len(plan) - len(pages)})

@@ -85,16 +85,17 @@ def migration():
 @click.option("--title", required=True, help="Unused title for the separate updated document.")
 @click.option("--country", type=click.Choice(["usa", "ca-on", "none"]), default="usa", show_default=True)
 @click.option("--standup/--no-standup", default=True, show_default=True, help="Add missing future Standup pages; existing pages survive either setting.")
+@click.option("--outline/--no-outline", default=True, show_default=True, help="Draw labels on new backgrounds as vector paths.")
 @click.option("--remarkable", "binary", default=lambda: os.environ.get("REMARKABLE_BIN", "remarkable"), help="remarkable 1.2+ executable; also accepts REMARKABLE_BIN.")
 @click.option("--work-dir", type=click.Path(path_type=Path), help="New run directory inside this repository's .tmp.")
-@click.option("--source-map", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Hash-verified page-map.json for custom headers.")
+@click.option("--source-map", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Hash-verified page map for outlined or custom headers.")
 @guarded
-def prepare(source, source_archive, cutoff, title, country, standup, binary, work_dir, source_map):
+def prepare(source, source_archive, cutoff, title, country, standup, outline, binary, work_dir, source_map):
     """Download a backup and build reviewable future backgrounds."""
     if bool(source) == bool(source_archive):
         raise ValueError("Supply exactly one of --source or --source-archive")
     work = (work_dir or ROOT / ".tmp" / f"migration-{cutoff:%Y%m%d}-{uuid4().hex[:8]}").resolve()
-    state = workflow.prepare(ROOT, work, source, source_archive, cutoff.date(), title, country, standup, binary, source_map)
+    state = workflow.prepare(ROOT, work, source, source_archive, cutoff.date(), title, country, standup, binary, source_map, outline=outline)
     display(work, state)
 
 

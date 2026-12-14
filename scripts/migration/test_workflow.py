@@ -207,6 +207,14 @@ class WorkflowTests(unittest.TestCase):
                 resume(self.directory)
         self.assertEqual(self.cloud.settings, [])
 
+    def test_prepare_outlines_new_backgrounds_unless_disabled(self):
+        args = ["migration", "prepare", "--source", "fixture", "--from", "2026-12-14", "--title", "new"]
+        for flags, expected in [([], True), (["--no-outline"], False)]:
+            with patch("migration.workflow.prepare") as prepare, patch("migration.cli.display"):
+                result = CliRunner().invoke(cli, [*args, *flags])
+                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertEqual(prepare.call_args.kwargs["outline"], expected)
+
     def test_cli_requires_source_and_reports_status_without_cloud(self):
         runner = CliRunner()
         result = runner.invoke(cli, ["migration", "prepare", "--from", "2026-01-02", "--title", "new"], env={"AGENT": "0"})

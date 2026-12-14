@@ -5,11 +5,13 @@ set +H 2>/dev/null || true
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
+source scripts/compile.sh
 
 usage() {
   printf '%s\n' \
     'Usage:' \
-    '  just build-all YEAR [--standup|--standup=true|--standup=false]' \
+    '  just build-all YEAR [--standup|--standup=true|--standup=false] [--outline=true|false]' \
+    '  Labels are outlined by default. Use --outline=false for searchable text.' \
     '' \
     'Without --standup, the build uses STANDUP.enabled from config.' \
     '' \
@@ -46,6 +48,10 @@ while [[ $# -gt 0 ]]; do
     --standup=*)
       STANDUP="${1#--standup=}"
       [[ "${STANDUP}" == "true" || "${STANDUP}" == "false" ]] || die "--standup requires true or false"
+      shift
+      ;;
+    --outline|--outline=*)
+      set_outline "$1"
       shift
       ;;
     --)
@@ -186,7 +192,7 @@ build_variant() {
   if [[ -n "${STANDUP}" ]]; then
     inputs+=(--input "standup=${STANDUP}")
   fi
-  typst compile "${inputs[@]}" src/index.typ "${out}"
+  compile_planner compile "${out}" "${inputs[@]}"
 
   echo "✓ ${out}"
 }
