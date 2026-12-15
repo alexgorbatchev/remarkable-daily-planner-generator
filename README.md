@@ -266,7 +266,7 @@ All writing areas use the same `writing` settings and share 5mm grid cells by de
 
 Install [Typst](https://typst.app/open-source/#download) 0.15, [just](https://just.systems/) and [uv](https://docs.astral.sh/uv/). Run `just` to list commands.
 
-Single, batch and watch builds draw template lettering as vector paths by default. This removes the PDF text that can interfere with handwriting selection on reMarkable. Links still work. Outlined PDFs are larger and the labels are no longer searchable or available to screen readers. Use `--outline=false` for searchable text. Direct Typst commands also produce searchable text and skip the Python conversion.
+Single, batch and watch builds draw template lettering as vector paths by default. This removes the PDF text that can interfere with handwriting selection on reMarkable. Each distinct letter shape is stored once and reused across pages at different sizes and colors. Links still work. Outlined labels are unavailable to search and screen readers. Use `--outline=false` for searchable text. Direct Typst commands also produce searchable text and skip the Python conversion.
 
 Keep the matching `.page-map.json` beside each outlined PDF. It records the dates and views in page order and the PDF checksum. Save both before rebuilding the same filename. When migrating an outlined planner, pass that map to `just migrate prepare` with `--source-map`. Migration outlines only newly generated backgrounds by default. Use `--no-outline` to keep new labels searchable.
 

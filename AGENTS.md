@@ -1,6 +1,6 @@
 ---
 created_on: 2026-09-29 20:19
-last_modified: 2026-12-14 14:53
+last_modified: 2026-12-15 13:48
 status: current
 ---
 
@@ -22,7 +22,7 @@ This repository generates linked PDF planners with Typst and Bash.
 ## Setup and scope
 
 - Builds require Typst and uv for the default text outlining. Recipes require just and Bash.
-- Outline template text by default so PDF text selection does not interfere with handwriting. Preserve links, dotted grids and the matching page map. Use `--outline=false` for searchable builds or `--no-outline` for searchable replacement backgrounds.
+- Outline template text by default so PDF text selection does not interfere with handwriting. Reuse identical glyph outlines across pages as PDF Form XObjects. Preserve links, dotted grids and the matching page map. Use `--outline=false` for searchable builds or `--no-outline` for searchable replacement backgrounds.
 - Preview rendering uses Poppler or ImageMagick; default shadows require ImageMagick.
 - Batch README updates require ripgrep. PDF inspection uses Poppler's `pdfinfo` and `pdftotext`.
 - Template guidance: [src/AGENTS.md](src/AGENTS.md).
